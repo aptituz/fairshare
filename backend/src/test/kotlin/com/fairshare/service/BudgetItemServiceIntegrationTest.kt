@@ -67,7 +67,14 @@ class BudgetItemServiceIntegrationTest(
             }
             assertEquals(0, service.list(BudgetItemType.INCOME, "2026-10").size)
             assertEquals(0, service.list(null, "2025-12").size)
-            assertEquals("Rent", service.historyWithSuspensions(item.id!!).single().category?.name)
+            assertEquals(
+                "Rent",
+                service
+                    .historyWithSuspensions(item.id!!)
+                    .single()
+                    .category
+                    ?.name,
+            )
             val summary = budgetService.monthlySummary(YearMonth.of(2026, 10))
             assertEquals("Rent", summary.expensesByCategory.single().categoryName)
             assertEquals("Alex", summary.expensesByBudgetItem.single().personName)

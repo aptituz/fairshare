@@ -68,7 +68,11 @@ class SavingsAccountServiceIntegrationTest(
                 val monthlyBalances = balanceService.monthlyBalances(2026)
                 assertEquals(
                     owned.id,
-                    monthlyBalances.last { it.balances.isNotEmpty() }.balances.single().savingsAccountId,
+                    monthlyBalances
+                        .last { it.balances.isNotEmpty() }
+                        .balances
+                        .single()
+                        .savingsAccountId,
                 )
                 val export = dataTransferService.exportData()
                 assertEquals(owner.id, export.savingsAccounts.single { it.id == owned.id }.ownerPersonId)
