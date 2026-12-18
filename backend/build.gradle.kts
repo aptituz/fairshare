@@ -20,6 +20,15 @@ repositories {
     mavenCentral()
 }
 
+// Keep Spring dependency management from replacing ktlint's embedded Kotlin compiler.
+configurations.named("ktlint") {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") {
+            requested.version?.let { useVersion(it) }
+        }
+    }
+}
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
