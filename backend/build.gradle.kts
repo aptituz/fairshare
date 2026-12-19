@@ -43,7 +43,7 @@ dependencies {
 
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
-    runtimeOnly("org.postgresql:postgresql:42.7.13")
+    runtimeOnly("org.postgresql:postgresql:42.7.14")
     runtimeOnly("com.mysql:mysql-connector-j:26.10.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
