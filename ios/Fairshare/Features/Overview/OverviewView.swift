@@ -107,6 +107,7 @@ struct OverviewView: View {
 
             if let summary = store.summary {
                 totalsSection(summary: summary)
+                dueExpensesSection(summary: summary)
 
                 Section {
                     Picker("Bereich", selection: $filter) {
@@ -182,6 +183,47 @@ struct OverviewView: View {
                 )
             }
             .padding(.vertical, 2)
+        }
+    }
+
+    private func dueExpensesSection(summary: MonthlySummaryResponse) -> some View {
+        let dueExpenses = OverviewGrouping.dueExpenses(from: summary)
+
+        return Section {
+            if dueExpenses.items.isEmpty {
+                Label("Keine fälligen Ausgaben in diesem Monat.", systemImage: "calendar.badge.checkmark")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(dueExpenses.items) { item in
+                    AmountRow(
+                        title: item.name,
+                        subtitle: item.subtitle,
+                        amount: item.amount,
+                        amountColor: overviewHighlightColor(item.highlight)
+                    )
+                }
+
+                if dueExpenses.items.count > 1 {
+                    AmountRow(
+                        title: "Gesamt fällig",
+                        amount: dueExpenses.total,
+                        isEmphasized: true,
+                        amountColor: overviewHighlightColor(OverviewAmountHighlight.forAmount(dueExpenses.total))
+                    )
+                }
+            }
+        } header: {
+            HStack {
+                Text("Fällige Ausgaben")
+                Spacer()
+                if !dueExpenses.items.isEmpty {
+                    Text("\(dueExpenses.items.count)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
         }
     }
 
@@ -302,8 +344,8 @@ private struct ExpenseCategoryDisclosureRow: View {
                     title: item.name,
                     amount: item.amount,
                     isEmphasized: item.highlight != .none,
-                    titleColor: color(for: item.highlight),
-                    amountColor: color(for: item.highlight),
+                    titleColor: overviewHighlightColor(item.highlight),
+                    amountColor: overviewHighlightColor(item.highlight),
                     badgeText: item.isOneTime ? "*" : nil
                 )
             }
@@ -312,20 +354,20 @@ private struct ExpenseCategoryDisclosureRow: View {
                 title: category.name,
                 amount: category.total,
                 isEmphasized: category.highlight != .none,
-                titleColor: color(for: category.highlight),
-                amountColor: color(for: category.highlight)
+                titleColor: overviewHighlightColor(category.highlight),
+                amountColor: overviewHighlightColor(category.highlight)
             )
         }
     }
+}
 
-    private func color(for highlight: OverviewAmountHighlight) -> Color? {
-        switch highlight {
-        case .none:
-            return nil
-        case .positive:
-            return .green
-        case .negative:
-            return .red
-        }
+private func overviewHighlightColor(_ highlight: OverviewAmountHighlight) -> Color? {
+    switch highlight {
+    case .none:
+        return nil
+    case .positive:
+        return .green
+    case .negative:
+        return .red
     }
 }

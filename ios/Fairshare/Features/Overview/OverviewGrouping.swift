@@ -58,6 +58,32 @@ struct OverviewExpensePersonGroup: Identifiable, Equatable, Sendable {
     let total: Decimal
 }
 
+struct OverviewDueExpenseRow: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let personName: String
+    let categoryName: String
+    let frequency: BudgetFrequency
+    let amount: Decimal
+    let highlight: OverviewAmountHighlight
+
+    var subtitle: String {
+        var parts = [personName]
+        if !categoryName.isEmpty {
+            parts.append(categoryName)
+        }
+        if frequency != .unknown {
+            parts.append(frequency.displayLabel)
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+struct OverviewDueExpensesSummary: Equatable, Sendable {
+    let items: [OverviewDueExpenseRow]
+    let total: Decimal
+}
+
 enum OverviewGrouping {
     private static let sharedGroupName = "Gemeinsam"
 
@@ -191,6 +217,69 @@ enum OverviewGrouping {
         }
 
         return orderSharedFirst(groups, name: \.name)
+    }
+
+    static func dueExpenses(from summary: MonthlySummaryResponse) -> OverviewDueExpensesSummary {
+        struct NormalizedDueItem {
+            let item: BudgetItemSummary
+            let name: String
+            let personName: String
+            let categoryName: String
+        }
+
+        let normalizedItems = summary.expensesByBudgetItem
+            .filter(\.isDue)
+            .map { item -> NormalizedDueItem in
+                let personName = item.personName.isEmpty ? sharedGroupName : item.personName
+                let trimmedCategory = item.categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
+                let categoryName = trimmedCategory == "Uncategorized" ? "" : trimmedCategory
+                let displayName = normalizedDueItemName(item.budgetItemName)
+                return NormalizedDueItem(
+                    item: item,
+                    name: displayName,
+                    personName: personName,
+                    categoryName: categoryName
+                )
+            }
+            .sorted { lhs, rhs in
+                let lhsIsShared = lhs.personName == sharedGroupName
+                let rhsIsShared = rhs.personName == sharedGroupName
+                if lhsIsShared != rhsIsShared {
+                    return lhsIsShared
+                }
+                let personOrder = lhs.personName.localizedStandardCompare(rhs.personName)
+                if personOrder != .orderedSame {
+                    return personOrder == .orderedAscending
+                }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+
+        let rows = normalizedItems.enumerated().map { index, entry in
+            OverviewDueExpenseRow(
+                id: "\(entry.item.budgetItemId.map(String.init) ?? "item")-\(index)-\(entry.name)",
+                name: entry.name,
+                personName: entry.personName,
+                categoryName: entry.categoryName,
+                frequency: entry.item.frequency,
+                amount: entry.item.monthlyAmount,
+                highlight: OverviewAmountHighlight.forAmount(entry.item.monthlyAmount)
+            )
+        }
+
+        let total = rows.reduce(Decimal.zero) { $0 + $1.amount }
+        return OverviewDueExpensesSummary(items: rows, total: total)
+    }
+
+    private static func normalizedDueItemName(_ rawName: String) -> String {
+        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let suffixes = [" (faellig)", " (fällig)"]
+        for suffix in suffixes where trimmed.lowercased().hasSuffix(suffix) {
+            let stripped = String(trimmed.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !stripped.isEmpty {
+                return stripped
+            }
+        }
+        return trimmed
     }
 
     private static func orderSharedFirst<T>(_ items: [T], name: KeyPath<T, String>) -> [T] {
