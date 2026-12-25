@@ -131,6 +131,159 @@ final class OverviewGroupingTests: XCTestCase {
         XCTAssertEqual(groups[1].categories[0].items[0].highlight, .positive)
     }
 
+    func testDueExpensesFilterNormalizeSortAndSum() {
+        let summary = makeSummary(
+            incomeItems: [],
+            incomeByPerson: [],
+            expenseItems: [
+                BudgetItemSummary(
+                    budgetItemId: 10,
+                    budgetItemName: "Versicherung",
+                    monthlyAmount: 50,
+                    personId: nil,
+                    personName: "Gemeinsam",
+                    categoryId: 2,
+                    categoryName: "Fixkosten",
+                    frequency: .yearly,
+                    isDue: false
+                ),
+                BudgetItemSummary(
+                    budgetItemId: 10,
+                    budgetItemName: "Versicherung (faellig)",
+                    monthlyAmount: 600,
+                    personId: nil,
+                    personName: "Gemeinsam",
+                    categoryId: 2,
+                    categoryName: "Fixkosten",
+                    frequency: .yearly,
+                    isDue: true
+                ),
+                BudgetItemSummary(
+                    budgetItemId: 11,
+                    budgetItemName: "KFZ-Steuer (fällig)",
+                    monthlyAmount: 150,
+                    personId: 1,
+                    personName: "Alex",
+                    categoryId: 3,
+                    categoryName: "Auto",
+                    frequency: .yearly,
+                    isDue: true
+                ),
+                BudgetItemSummary(
+                    budgetItemId: 12,
+                    budgetItemName: "Gewerkschaft (faellig)",
+                    monthlyAmount: 90,
+                    personId: nil,
+                    personName: "",
+                    categoryId: nil,
+                    categoryName: "Uncategorized",
+                    frequency: .quarterly,
+                    isDue: true
+                ),
+                BudgetItemSummary(
+                    budgetItemId: 13,
+                    budgetItemName: "Einmalige Reparatur",
+                    monthlyAmount: 200,
+                    personId: nil,
+                    personName: "Gemeinsam",
+                    categoryId: 3,
+                    categoryName: "Auto",
+                    frequency: .oneTime,
+                    isDue: false
+                ),
+                BudgetItemSummary(
+                    budgetItemId: 14,
+                    budgetItemName: "Gutschrift (faellig)",
+                    monthlyAmount: -40,
+                    personId: 2,
+                    personName: "Sam",
+                    categoryId: nil,
+                    categoryName: "",
+                    frequency: .unknown,
+                    isDue: true
+                ),
+            ]
+        )
+
+        let result = OverviewGrouping.dueExpenses(from: summary)
+
+        XCTAssertEqual(result.items.map(\.name), ["Gewerkschaft", "Versicherung", "KFZ-Steuer", "Gutschrift"])
+        XCTAssertEqual(result.items.map(\.personName), ["Gemeinsam", "Gemeinsam", "Alex", "Sam"])
+        XCTAssertEqual(
+            result.items.map(\.subtitle),
+            [
+                "Gemeinsam · Quartalsweise",
+                "Gemeinsam · Fixkosten · Jährlich",
+                "Alex · Auto · Jährlich",
+                "Sam",
+            ]
+        )
+        XCTAssertEqual(result.items.map(\.highlight), [.negative, .negative, .negative, .positive])
+        XCTAssertEqual(result.total, 800)
+    }
+
+    func testDueExpensesReturnsEmptyWhenNoneAreDue() {
+        let summary = makeSummary(
+            incomeItems: [],
+            incomeByPerson: [],
+            expenseItems: [
+                BudgetItemSummary(
+                    budgetItemId: 1,
+                    budgetItemName: "Miete",
+                    monthlyAmount: 1200,
+                    personId: nil,
+                    personName: "Gemeinsam",
+                    categoryId: 1,
+                    categoryName: "Wohnen",
+                    frequency: .monthly,
+                    isDue: false
+                )
+            ]
+        )
+
+        let result = OverviewGrouping.dueExpenses(from: summary)
+
+        XCTAssertTrue(result.items.isEmpty)
+        XCTAssertEqual(result.total, .zero)
+    }
+
+    func testDueExpensesAssignUniqueIdsForDuplicateNamesWithoutBudgetItemId() {
+        let summary = makeSummary(
+            incomeItems: [],
+            incomeByPerson: [],
+            expenseItems: [
+                BudgetItemSummary(
+                    budgetItemId: nil,
+                    budgetItemName: "Beitrag (faellig)",
+                    monthlyAmount: 100,
+                    personId: nil,
+                    personName: "Gemeinsam",
+                    categoryId: 1,
+                    categoryName: "Fixkosten",
+                    frequency: .halfYearly,
+                    isDue: true
+                ),
+                BudgetItemSummary(
+                    budgetItemId: nil,
+                    budgetItemName: "Beitrag (faellig)",
+                    monthlyAmount: 200,
+                    personId: nil,
+                    personName: "Gemeinsam",
+                    categoryId: 1,
+                    categoryName: "Fixkosten",
+                    frequency: .halfYearly,
+                    isDue: true
+                ),
+            ]
+        )
+
+        let result = OverviewGrouping.dueExpenses(from: summary)
+
+        XCTAssertEqual(result.items.count, 2)
+        XCTAssertNotEqual(result.items[0].id, result.items[1].id)
+        XCTAssertEqual(result.total, 300)
+    }
+
     private func makeSummary(
         incomeItems: [BudgetItemSummary],
         incomeByPerson: [PersonAmountSummary],
