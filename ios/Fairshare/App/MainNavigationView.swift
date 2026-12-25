@@ -8,6 +8,7 @@ struct MainNavigationView: View {
 
     @Bindable var authStore: AuthStore
     @Bindable var budgetStore: BudgetStore
+    @Bindable var appearanceStore: AppearanceStore
 
     @State private var selectedTab: CompactTab = .overview
     @State private var sidebarSelection: SidebarDestination? = .overview
@@ -22,7 +23,11 @@ struct MainNavigationView: View {
             }
         }
         .sheet(isPresented: $isAccountSheetPresented) {
-            AccountSheetView(authStore: authStore)
+            AccountSheetView(
+                authStore: authStore,
+                appearanceStore: appearanceStore
+            )
+            .preferredColorScheme(appearanceStore.appearance.colorScheme)
         }
         .task {
             if budgetStore.summary == nil {
@@ -66,7 +71,12 @@ struct MainNavigationView: View {
             .tag(CompactTab.wealth)
 
             NavigationStack {
-                MoreView(authStore: authStore, budgetStore: budgetStore, onOpenAccount: openAccount)
+                MoreView(
+                    authStore: authStore,
+                    budgetStore: budgetStore,
+                    appearanceStore: appearanceStore,
+                    onOpenAccount: openAccount
+                )
             }
             .tabItem {
                 Label(CompactTab.more.tabTitle, systemImage: CompactTab.more.systemImage)

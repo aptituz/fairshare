@@ -6,6 +6,7 @@ import SwiftUI
 struct MoreView: View {
     @Bindable var authStore: AuthStore
     @Bindable var budgetStore: BudgetStore
+    @Bindable var appearanceStore: AppearanceStore
     let onOpenAccount: () -> Void
 
     var body: some View {
@@ -41,6 +42,14 @@ struct MoreView: View {
                     DataTransferView(store: budgetStore)
                 } label: {
                     Label("Import / Export", systemImage: "arrow.up.arrow.down.circle")
+                }
+            }
+
+            Section("Darstellung") {
+                Picker("Erscheinungsbild", selection: $appearanceStore.appearance) {
+                    ForEach(AppAppearance.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
                 }
             }
 
