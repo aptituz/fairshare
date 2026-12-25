@@ -50,7 +50,7 @@ cd ios
 xcodebuild test -project Fairshare.xcodeproj -scheme Fairshare -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-By default the app connects to `http://localhost:8080`, and the backend URL can be changed directly on the login screen via the Server Settings button.
+By default the app connects to `https://fairshare.schoenfeld.online/fairshare`, and the backend URL can be changed directly on the login screen via the Server Settings button.
 
 ### Quick API check
 

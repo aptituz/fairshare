@@ -6,6 +6,7 @@ import SwiftUI
 struct RootView: View {
     @Bindable var authStore: AuthStore
     @Bindable var budgetStore: BudgetStore
+    @Bindable var appearanceStore: AppearanceStore
 
     var body: some View {
         Group {
@@ -17,7 +18,8 @@ struct RootView: View {
             case .authenticated:
                 MainNavigationView(
                     authStore: authStore,
-                    budgetStore: budgetStore
+                    budgetStore: budgetStore,
+                    appearanceStore: appearanceStore
                 )
             }
         }

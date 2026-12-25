@@ -20,9 +20,9 @@ final class ServerConfigurationStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    func testDefaultsToLocalhost() {
+    func testDefaultsToProductionServer() {
         let store = ServerConfigurationStore(userDefaults: defaults)
-        XCTAssertEqual(store.baseURLString, "http://localhost:8080")
+        XCTAssertEqual(store.baseURLString, "https://fairshare.schoenfeld.online/fairshare")
     }
 
     func testNormalizesTrailingSlashAndPreservesSubpath() throws {

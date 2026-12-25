@@ -7,6 +7,7 @@ import SwiftUI
 struct FairshareApp: App {
     @State private var authStore: AuthStore
     @State private var budgetStore: BudgetStore
+    @State private var appearanceStore: AppearanceStore
 
     init() {
         let serverConfig = ServerConfigurationStore()
@@ -20,14 +21,17 @@ struct FairshareApp: App {
         )
         _authStore = State(initialValue: authStore)
         _budgetStore = State(initialValue: budgetStore)
+        _appearanceStore = State(initialValue: AppearanceStore())
     }
 
     var body: some Scene {
         WindowGroup {
             RootView(
                 authStore: authStore,
-                budgetStore: budgetStore
+                budgetStore: budgetStore,
+                appearanceStore: appearanceStore
             )
+            .preferredColorScheme(appearanceStore.appearance.colorScheme)
         }
     }
 }

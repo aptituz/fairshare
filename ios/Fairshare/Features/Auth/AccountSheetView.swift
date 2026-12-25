@@ -6,6 +6,7 @@ import SwiftUI
 struct AccountSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var authStore: AuthStore
+    @Bindable var appearanceStore: AppearanceStore
 
     @State private var showLogoutConfirmation = false
     @State private var passwordChangedNotice = false
@@ -47,6 +48,14 @@ struct AccountSheetView: View {
                         }
                     } label: {
                         Label("Passwort ändern", systemImage: "key")
+                    }
+                }
+
+                Section("Darstellung") {
+                    Picker("Erscheinungsbild", selection: $appearanceStore.appearance) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
                     }
                 }
 
