@@ -74,7 +74,8 @@ enum OverviewGrouping {
         )
 
         let groups = groupedItems.map { name, items -> OverviewIncomePersonGroup in
-            let sortedItems = items
+            let sortedItems =
+                items
                 .sorted { $0.budgetItemName.localizedStandardCompare($1.budgetItemName) == .orderedAscending }
                 .enumerated()
                 .map { index, item in
@@ -123,11 +124,13 @@ enum OverviewGrouping {
             }
 
             var categoryMap = personBuckets[personName] ?? [:]
-            var acc = categoryMap[categoryKey] ?? CategoryAccumulator(
-                key: categoryKey,
-                categoryId: item.categoryId,
-                name: categoryName
-            )
+            var acc =
+                categoryMap[categoryKey]
+                ?? CategoryAccumulator(
+                    key: categoryKey,
+                    categoryId: item.categoryId,
+                    name: categoryName
+                )
             acc.total += item.monthlyAmount
             acc.items.append(item)
             if item.frequency == .oneTime || item.isDue {
@@ -157,7 +160,8 @@ enum OverviewGrouping {
                             )
                         }
 
-                    let highlight: OverviewAmountHighlight = acc.hasOneTimeOrDue
+                    let highlight: OverviewAmountHighlight =
+                        acc.hasOneTimeOrDue
                         ? OverviewAmountHighlight.forAmount(acc.oneTimeDelta)
                         : .none
 

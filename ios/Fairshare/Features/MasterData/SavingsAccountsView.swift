@@ -159,7 +159,8 @@ private struct SavingsAccountFormSheet: View {
         self.store = store
         self.editingAccount = editingAccount
 
-        let defaultStart = ISODateHelper.date(from: editingAccount?.startDate)
+        let defaultStart =
+            ISODateHelper.date(from: editingAccount?.startDate)
             ?? ISODateHelper.date(from: ISODateHelper.monthStartISOString(for: store.selectedMonth))
             ?? Date()
         let existingEnd = ISODateHelper.date(from: editingAccount?.endDate)

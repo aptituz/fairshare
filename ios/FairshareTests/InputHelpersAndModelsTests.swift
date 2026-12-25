@@ -43,25 +43,25 @@ final class InputHelpersAndModelsTests: XCTestCase {
 
     func testDecodesHistoryEntryWithBothSuspensionFieldNames() throws {
         let json = """
-        {
-          "id": 5,
-          "name": "Miete",
-          "amount": 0.00,
-          "type": "EXPENSE",
-          "frequency": "MONTHLY",
-          "planned": true,
-          "categoryCorrection": false,
-          "startDate": "2026-03-01",
-          "endDate": "2026-04-30",
-          "dueDate": null,
-          "previousBudgetItemId": null,
-          "rootBudgetItemId": 1,
-          "category": null,
-          "person": null,
-          "suspension": true,
-          "suspensionId": 42
-        }
-        """
+            {
+              "id": 5,
+              "name": "Miete",
+              "amount": 0.00,
+              "type": "EXPENSE",
+              "frequency": "MONTHLY",
+              "planned": true,
+              "categoryCorrection": false,
+              "startDate": "2026-03-01",
+              "endDate": "2026-04-30",
+              "dueDate": null,
+              "previousBudgetItemId": null,
+              "rootBudgetItemId": 1,
+              "category": null,
+              "person": null,
+              "suspension": true,
+              "suspensionId": 42
+            }
+            """
         let entry = try JSONDecoder().decode(BudgetItemHistoryEntryResponse.self, from: Data(json.utf8))
         XCTAssertTrue(entry.isSuspension)
         XCTAssertEqual(entry.suspensionId, 42)

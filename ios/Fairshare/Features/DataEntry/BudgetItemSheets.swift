@@ -62,7 +62,7 @@ struct BudgetItemFormSheet: View {
             return name.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         if let selectedCategoryId,
-           let match = categories.first(where: { $0.id == selectedCategoryId })
+            let match = categories.first(where: { $0.id == selectedCategoryId })
         {
             return match.name
         }
@@ -180,7 +180,7 @@ struct BudgetItemFormSheet: View {
         let trimmed = newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if let existing = categories.first(where: { $0.name.lowercased() == trimmed.lowercased() }),
-           let id = existing.id
+            let id = existing.id
         {
             selectedCategoryId = id
             newCategoryName = ""
@@ -218,10 +218,12 @@ struct BudgetItemFormSheet: View {
         errorMessage = nil
         defer { isSaving = false }
 
-        let startISO = frequency == .oneTime
+        let startISO =
+            frequency == .oneTime
             ? ISODateHelper.monthStartISOString(for: oneTimeMonth)
             : ISODateHelper.monthStartISOString(for: startMonth)
-        let endISO = frequency == .oneTime
+        let endISO =
+            frequency == .oneTime
             ? nil
             : endMonth.map { ISODateHelper.monthEndISOString(for: $0) }
 
@@ -248,8 +250,8 @@ struct BudgetItemFormSheet: View {
 
     private func saveEdit(overrideForCurrentMonth: Bool) async {
         guard let editingItem,
-              let id = editingItem.id,
-              let amount = DecimalInputParser.parse(amountText)
+            let id = editingItem.id,
+            let amount = DecimalInputParser.parse(amountText)
         else { return }
 
         isSaving = true
@@ -265,10 +267,12 @@ struct BudgetItemFormSheet: View {
                     endMonth: store.selectedMonth
                 )
             } else {
-                let startISO = frequency == .oneTime
+                let startISO =
+                    frequency == .oneTime
                     ? ISODateHelper.monthStartISOString(for: oneTimeMonth)
                     : ISODateHelper.monthStartISOString(for: startMonth)
-                let endISO = frequency == .oneTime
+                let endISO =
+                    frequency == .oneTime
                     ? nil
                     : endMonth.map { ISODateHelper.monthEndISOString(for: $0) }
 
@@ -598,7 +602,9 @@ struct CategoryCorrectionSheet: View {
                 } header: {
                     Text(store.selectedMonth.displayTitle)
                 } footer: {
-                    Text("Erstellt eine einmalige Korrektur für den gewählten Monat basierend auf dem tatsächlichen Gesamtbetrag der Kategorie.")
+                    Text(
+                        "Erstellt eine einmalige Korrektur für den gewählten Monat basierend auf dem tatsächlichen Gesamtbetrag der Kategorie."
+                    )
                 }
 
                 if let errorMessage {
@@ -633,7 +639,7 @@ struct CategoryCorrectionSheet: View {
 
     private func save() {
         guard let categoryId = selectedCategoryId,
-              let actualAmount = DecimalInputParser.parse(actualAmountText)
+            let actualAmount = DecimalInputParser.parse(actualAmountText)
         else { return }
 
         isSaving = true
@@ -718,7 +724,8 @@ struct BudgetItemHistorySheet: View {
                             ForEach(sortedEntries, id: \.stableId) { entry in
                                 AmountRow(
                                     title: rangeLabel(for: entry),
-                                    subtitle: "\(entry.isSuspension ? "Ausgesetzt" : entry.frequency.displayLabel) · \(entry.person?.name ?? "Gemeinsam")",
+                                    subtitle:
+                                        "\(entry.isSuspension ? "Ausgesetzt" : entry.frequency.displayLabel) · \(entry.person?.name ?? "Gemeinsam")",
                                     amount: entry.amount,
                                     titleColor: entry.isSuspension ? .orange : nil
                                 )

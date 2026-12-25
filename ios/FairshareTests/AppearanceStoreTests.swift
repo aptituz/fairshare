@@ -6,13 +6,13 @@ import XCTest
 
 @MainActor
 final class AppearanceStoreTests: XCTestCase {
-    private var suiteName: String!
-    private var defaults: UserDefaults!
+    private var suiteName = ""
+    private var defaults: UserDefaults = .standard
 
     override func setUp() {
         super.setUp()
         suiteName = "com.fairshare.tests.appearance.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        defaults = UserDefaults(suiteName: suiteName) ?? .standard
     }
 
     override func tearDown() {

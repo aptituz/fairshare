@@ -81,8 +81,22 @@ actor FairshareAPIClient: FairshareAPIProviding {
         "/api/auth/status",
     ]
 
+    private static let defaultRefreshCookieName = "fairshare_refresh"
+    private static let refreshCookieSendPaths: Set<String> = [
+        "/api/auth/refresh",
+        "/api/auth/logout",
+    ]
+    private static let refreshCookieReceivePaths: Set<String> = [
+        "/api/auth/login",
+        "/api/auth/setup",
+        "/api/auth/refresh",
+        "/api/auth/change-password",
+        "/api/auth/logout",
+    ]
+
     private let transport: HTTPTransport
     private let tokenStore: TokenStoring
+    private let refreshCookieStore: RefreshCookieStoring
     private var currentBaseURL: URL
     private var ongoingRefreshTask: Task<Bool, Never>?
 
@@ -92,11 +106,13 @@ actor FairshareAPIClient: FairshareAPIProviding {
     init(
         baseURL: URL,
         transport: HTTPTransport = URLSessionHTTPTransport(),
-        tokenStore: TokenStoring = KeychainTokenStore()
+        tokenStore: TokenStoring = KeychainTokenStore(),
+        refreshCookieStore: RefreshCookieStoring = KeychainRefreshCookieStore()
     ) {
         self.currentBaseURL = baseURL
         self.transport = transport
         self.tokenStore = tokenStore
+        self.refreshCookieStore = refreshCookieStore
     }
 
     func baseURL() -> URL {
@@ -106,6 +122,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
     func setBaseURL(_ url: URL) {
         if currentBaseURL != url {
             transport.clearCookies(for: currentBaseURL)
+            refreshCookieStore.clearCookie()
             tokenStore.clearToken()
             currentBaseURL = url
         }
@@ -148,7 +165,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
             return await existingTask.value
         }
 
-        let task = Task<Bool, Never> { [transport, tokenStore, currentBaseURL, decoder] in
+        let task = Task<Bool, Never> { [transport, tokenStore, refreshCookieStore, currentBaseURL, decoder] in
             guard let url = Self.buildURL(baseURL: currentBaseURL, path: "/api/auth/refresh", queryItems: nil) else {
                 tokenStore.clearToken()
                 return false
@@ -157,12 +174,23 @@ actor FairshareAPIClient: FairshareAPIProviding {
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Accept")
+            Self.attachRefreshCookieIfPresent(
+                to: &request,
+                url: url,
+                baseURL: currentBaseURL,
+                store: refreshCookieStore,
+                transport: transport
+            )
 
             do {
                 let (data, response) = try await transport.data(for: request)
+                Self.handleRefreshCookie(from: response, url: url, store: refreshCookieStore)
                 guard (200...299).contains(response.statusCode) else {
                     Self.logFailure(method: "POST", path: "/api/auth/refresh", response: response, phase: "refresh")
                     tokenStore.clearToken()
+                    if response.statusCode == 401 || response.statusCode == 403 {
+                        refreshCookieStore.clearCookie()
+                    }
                     return false
                 }
                 let payload = try decoder.decode(AuthResponse.self, from: data)
@@ -188,6 +216,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
     func logout() async {
         defer {
             tokenStore.clearToken()
+            refreshCookieStore.clearCookie()
             transport.clearCookies(for: currentBaseURL)
         }
         do {
@@ -276,12 +305,11 @@ actor FairshareAPIClient: FairshareAPIProviding {
     func setPersonPassword(id: Int64, newPassword: String) async throws {
         let bodyData = try encoder.encode(SetPersonPasswordRequest(newPassword: newPassword))
         _ = try await sendRequest(
-            path: "/api/persons/\(id)/password",
-            method: "POST",
-            queryItems: nil,
-            bodyData: bodyData,
-            skipAuth: false,
-            allowRefreshRetry: true
+            RequestSpec(
+                path: "/api/persons/\(id)/password",
+                method: "POST",
+                bodyData: bodyData
+            )
         )
     }
 
@@ -438,12 +466,11 @@ actor FairshareAPIClient: FairshareAPIProviding {
     func createCategoryCorrection(_ request: CategoryCorrectionRequest) async throws -> BudgetItemResponse? {
         let bodyData = try encoder.encode(request)
         let data = try await sendRequest(
-            path: "/api/budget-items/category-correction",
-            method: "POST",
-            queryItems: nil,
-            bodyData: bodyData,
-            skipAuth: false,
-            allowRefreshRetry: true
+            RequestSpec(
+                path: "/api/budget-items/category-correction",
+                method: "POST",
+                bodyData: bodyData
+            )
         )
         guard !data.isEmpty else {
             return nil
@@ -459,23 +486,20 @@ actor FairshareAPIClient: FairshareAPIProviding {
 
     func exportData() async throws -> Data {
         try await sendRequest(
-            path: "/api/data/export",
-            method: "GET",
-            queryItems: nil,
-            bodyData: nil,
-            skipAuth: false,
-            allowRefreshRetry: true
+            RequestSpec(
+                path: "/api/data/export",
+                method: "GET"
+            )
         )
     }
 
     func importData(_ payloadData: Data) async throws {
         _ = try await sendRequest(
-            path: "/api/data/import",
-            method: "POST",
-            queryItems: nil,
-            bodyData: payloadData,
-            skipAuth: false,
-            allowRefreshRetry: true
+            RequestSpec(
+                path: "/api/data/import",
+                method: "POST",
+                bodyData: payloadData
+            )
         )
     }
 
@@ -489,12 +513,13 @@ actor FairshareAPIClient: FairshareAPIProviding {
         allowRefreshRetry: Bool = true
     ) async throws -> Response {
         let data = try await sendRequest(
-            path: path,
-            method: method,
-            queryItems: queryItems,
-            bodyData: nil,
-            skipAuth: skipAuth,
-            allowRefreshRetry: allowRefreshRetry
+            RequestSpec(
+                path: path,
+                method: method,
+                queryItems: queryItems,
+                skipAuth: skipAuth,
+                allowRefreshRetry: allowRefreshRetry
+            )
         )
         do {
             return try decoder.decode(Response.self, from: data)
@@ -513,12 +538,14 @@ actor FairshareAPIClient: FairshareAPIProviding {
     ) async throws -> Response {
         let bodyData = try encoder.encode(body)
         let data = try await sendRequest(
-            path: path,
-            method: method,
-            queryItems: queryItems,
-            bodyData: bodyData,
-            skipAuth: skipAuth,
-            allowRefreshRetry: allowRefreshRetry
+            RequestSpec(
+                path: path,
+                method: method,
+                queryItems: queryItems,
+                bodyData: bodyData,
+                skipAuth: skipAuth,
+                allowRefreshRetry: allowRefreshRetry
+            )
         )
         do {
             return try decoder.decode(Response.self, from: data)
@@ -535,39 +562,27 @@ actor FairshareAPIClient: FairshareAPIProviding {
         allowRefreshRetry: Bool = true
     ) async throws {
         _ = try await sendRequest(
-            path: path,
-            method: method,
-            queryItems: queryItems,
-            bodyData: nil,
-            skipAuth: skipAuth,
-            allowRefreshRetry: allowRefreshRetry
+            RequestSpec(
+                path: path,
+                method: method,
+                queryItems: queryItems,
+                skipAuth: skipAuth,
+                allowRefreshRetry: allowRefreshRetry
+            )
         )
     }
 
-    private func sendRequest(
-        path: String,
-        method: String,
-        queryItems: [URLQueryItem]?,
-        bodyData: Data?,
-        skipAuth: Bool,
-        allowRefreshRetry: Bool
-    ) async throws -> Data {
-        guard let url = Self.buildURL(baseURL: currentBaseURL, path: path, queryItems: queryItems) else {
-            throw APIError.invalidURL
-        }
+    private struct RequestSpec {
+        let path: String
+        let method: String
+        var queryItems: [URLQueryItem]?
+        var bodyData: Data?
+        var skipAuth: Bool = false
+        var allowRefreshRetry: Bool = true
+    }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        if let bodyData {
-            request.httpBody = bodyData
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        }
-
-        if !skipAuth, let token = tokenStore.loadToken(), !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
+    private func sendRequest(_ spec: RequestSpec) async throws -> Data {
+        let (request, url) = try buildRequest(for: spec)
 
         let data: Data
         let response: HTTPURLResponse
@@ -579,29 +594,27 @@ actor FairshareAPIClient: FairshareAPIProviding {
             throw APIError.networkError(error.localizedDescription)
         }
 
+        if Self.refreshCookieReceivePaths.contains(spec.path) {
+            Self.handleRefreshCookie(from: response, url: url, store: refreshCookieStore)
+        }
+
         if !(200...299).contains(response.statusCode) {
             Self.logFailure(
-                method: method,
-                path: path,
+                method: spec.method,
+                path: spec.path,
                 response: response,
-                phase: allowRefreshRetry ? "initial" : "retry"
+                phase: spec.allowRefreshRetry ? "initial" : "retry"
             )
         }
 
         if response.statusCode == 401,
-           allowRefreshRetry,
-           !Self.noRetryPaths.contains(path)
+            spec.allowRefreshRetry,
+            !Self.noRetryPaths.contains(spec.path)
         {
-            let refreshed = await refreshAccessToken()
-            if refreshed {
-                return try await sendRequest(
-                    path: path,
-                    method: method,
-                    queryItems: queryItems,
-                    bodyData: bodyData,
-                    skipAuth: skipAuth,
-                    allowRefreshRetry: false
-                )
+            if await refreshAccessToken() {
+                var retrySpec = spec
+                retrySpec.allowRefreshRetry = false
+                return try await sendRequest(retrySpec)
             }
         }
 
@@ -609,13 +622,44 @@ actor FairshareAPIClient: FairshareAPIProviding {
             throw APIError.httpError(
                 statusCode: response.statusCode,
                 message: Self.extractErrorMessage(from: data),
-                method: method,
-                path: path,
+                method: spec.method,
+                path: spec.path,
                 requestId: response.value(forHTTPHeaderField: "X-Request-ID")
             )
         }
 
         return data
+    }
+
+    private func buildRequest(for spec: RequestSpec) throws -> (URLRequest, URL) {
+        guard let url = Self.buildURL(baseURL: currentBaseURL, path: spec.path, queryItems: spec.queryItems) else {
+            throw APIError.invalidURL
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = spec.method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        if let bodyData = spec.bodyData {
+            request.httpBody = bodyData
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+
+        if !spec.skipAuth, let token = tokenStore.loadToken(), !token.isEmpty {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        if Self.refreshCookieSendPaths.contains(spec.path) {
+            Self.attachRefreshCookieIfPresent(
+                to: &request,
+                url: url,
+                baseURL: currentBaseURL,
+                store: refreshCookieStore,
+                transport: transport
+            )
+        }
+
+        return (request, url)
     }
 
     // MARK: - Helpers
@@ -631,25 +675,103 @@ actor FairshareAPIClient: FairshareAPIProviding {
         return components.url
     }
 
+    private static let maxErrorMessageLength = 240
+
     private static func extractErrorMessage(from data: Data) -> String? {
         guard !data.isEmpty else {
             return nil
         }
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let message = json["message"] as? String
+            let message = json["message"] as? String
         {
-            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                return trimmed
-            }
+            return sanitizeErrorMessage(message)
         }
-        if let text = String(data: data, encoding: .utf8) {
+        // Only inspect a bounded prefix for plain-text fallbacks to avoid loading huge error pages.
+        let boundedData = data.prefix(4096)
+        if let text = String(data: boundedData, encoding: .utf8) {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                return trimmed
+            let lowered = trimmed.lowercased()
+            if lowered.hasPrefix("<!doctype")
+                || lowered.hasPrefix("<html")
+                || lowered.contains("<html")
+                || lowered.contains("<body")
+            {
+                return nil
             }
+            return sanitizeErrorMessage(trimmed)
         }
         return nil
+    }
+
+    private static func sanitizeErrorMessage(_ raw: String) -> String? {
+        let collapsed =
+            raw
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard !collapsed.isEmpty else {
+            return nil
+        }
+        if collapsed.count <= maxErrorMessageLength {
+            return collapsed
+        }
+        return String(collapsed.prefix(maxErrorMessageLength)) + "…"
+    }
+
+    private static func attachRefreshCookieIfPresent(
+        to request: inout URLRequest,
+        url: URL,
+        baseURL: URL,
+        store: RefreshCookieStoring,
+        transport: HTTPTransport
+    ) {
+        var cookie = store.loadCookie()
+        if cookie == nil, let migrated = transport.migrateLegacyRefreshCookie(for: baseURL) {
+            store.saveCookie(migrated)
+            cookie = migrated
+        }
+        guard let cookie else {
+            return
+        }
+        if cookie.isValid(for: url) {
+            request.setValue(cookie.headerValue, forHTTPHeaderField: "Cookie")
+        }
+    }
+
+    private static func handleRefreshCookie(
+        from response: HTTPURLResponse,
+        url: URL,
+        store: RefreshCookieStoring
+    ) {
+        var stringHeaders: [String: String] = [:]
+        for (key, value) in response.allHeaderFields {
+            if let keyString = key as? String, let valueString = value as? String {
+                stringHeaders[keyString] = valueString
+            }
+        }
+        let parsedCookies = HTTPCookie.cookies(withResponseHeaderFields: stringHeaders, for: url)
+        guard !parsedCookies.isEmpty else {
+            return
+        }
+        let selected = parsedCookies.first(where: { $0.name == defaultRefreshCookieName }) ?? parsedCookies[0]
+        let now = Date()
+        let isExpired = selected.expiresDate.map { $0 <= now } ?? false
+        if selected.value.isEmpty || isExpired {
+            store.clearCookie()
+            return
+        }
+        guard let host = url.host?.lowercased(), !host.isEmpty else {
+            return
+        }
+        store.saveCookie(
+            StoredRefreshCookie(
+                name: selected.name,
+                value: selected.value,
+                host: host,
+                isSecure: selected.isSecure,
+                expiresAt: selected.expiresDate
+            )
+        )
     }
 
     // Never log credentials, cookies, bodies or query parameters.

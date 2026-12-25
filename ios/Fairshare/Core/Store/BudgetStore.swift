@@ -32,7 +32,7 @@ final class BudgetStore {
         self.userDefaults = userDefaults
         self.onUnauthorized = onUnauthorized
         if let saved = userDefaults.string(forKey: Self.selectedMonthStorageKey),
-           let parsed = YearMonth(apiString: saved)
+            let parsed = YearMonth(apiString: saved)
         {
             self.selectedMonth = parsed
         } else {

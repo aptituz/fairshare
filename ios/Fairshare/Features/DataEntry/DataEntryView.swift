@@ -101,13 +101,19 @@ struct DataEntryView: View {
         let total: Decimal
     }
 
+    private struct ExpenseCategoryBucket {
+        let label: String
+        let categoryId: Int64?
+        var items: [BudgetItemResponse]
+    }
+
     private var groupedExpenseSections: [ExpenseCategorySection] {
-        var buckets: [String: (label: String, categoryId: Int64?, items: [BudgetItemResponse])] = [:]
+        var buckets: [String: ExpenseCategoryBucket] = [:]
         for item in filteredItems {
             let categoryId = item.category?.id
             let label = store.categoryName(for: categoryId)
             let key = categoryId.map { "cat-\($0)" } ?? "none-\(label)"
-            var existing = buckets[key] ?? (label: label, categoryId: categoryId, items: [])
+            var existing = buckets[key] ?? ExpenseCategoryBucket(label: label, categoryId: categoryId, items: [])
             existing.items.append(item)
             buckets[key] = existing
         }
@@ -334,9 +340,9 @@ struct DataEntryView: View {
                         .foregroundStyle(.secondary)
                 }
                 if showMonthly,
-                   item.frequency != .monthly,
-                   let nextDue = item.nextDueMonth,
-                   let ym = YearMonth(apiString: nextDue)
+                    item.frequency != .monthly,
+                    let nextDue = item.nextDueMonth,
+                    let ym = YearMonth(apiString: nextDue)
                 {
                     Text("Nächste Fälligkeit: \(ym.displayTitle)")
                         .font(.caption)

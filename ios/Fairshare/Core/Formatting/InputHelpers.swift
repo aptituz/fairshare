@@ -5,7 +5,8 @@ import Foundation
 
 enum DecimalInputParser {
     static func parse(_ rawValue: String) -> Decimal? {
-        let trimmed = rawValue
+        let trimmed =
+            rawValue
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "€", with: "")
             .replacingOccurrences(of: " ", with: "")
@@ -17,10 +18,11 @@ enum DecimalInputParser {
         if trimmed.contains(",") && trimmed.contains(".") {
             // Determine which separator is the decimal separator by last occurrence.
             if let lastComma = trimmed.lastIndex(of: ","),
-               let lastDot = trimmed.lastIndex(of: "."),
-               lastComma > lastDot
+                let lastDot = trimmed.lastIndex(of: "."),
+                lastComma > lastDot
             {
-                normalized = trimmed
+                normalized =
+                    trimmed
                     .replacingOccurrences(of: ".", with: "")
                     .replacingOccurrences(of: ",", with: ".")
             } else {
@@ -78,7 +80,7 @@ enum ISODateHelper {
         components.day = 1
         let calendar = Calendar(identifier: .gregorian)
         guard let start = calendar.date(from: components),
-              let range = calendar.range(of: .day, in: .month, for: start)
+            let range = calendar.range(of: .day, in: .month, for: start)
         else {
             return "\(month.apiString)-28"
         }

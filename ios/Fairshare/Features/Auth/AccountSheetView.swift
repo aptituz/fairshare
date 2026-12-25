@@ -7,6 +7,7 @@ struct AccountSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var authStore: AuthStore
     @Bindable var appearanceStore: AppearanceStore
+    @Bindable var appLockStore: AppLockStore
 
     @State private var showLogoutConfirmation = false
     @State private var passwordChangedNotice = false
@@ -41,13 +42,49 @@ struct AccountSheetView: View {
                     }
                 }
 
-                Section("Sicherheit") {
+                Section {
                     NavigationLink {
                         ChangePasswordView(authStore: authStore) {
                             passwordChangedNotice = true
                         }
                     } label: {
                         Label("Passwort ändern", systemImage: "key")
+                    }
+
+                    Toggle(
+                        isOn: Binding(
+                            get: { appLockStore.isEnabled },
+                            set: { newValue in
+                                Task {
+                                    await appLockStore.setEnabled(newValue)
+                                }
+                            }
+                        )
+                    ) {
+                        Label(
+                            appLockStore.capabilities.biometryKind.lockOptionLabel,
+                            systemImage: appLockStore.capabilities.biometryKind.systemImage
+                        )
+                    }
+                    .disabled(appLockStore.isAuthenticating || (!appLockStore.isEnabled && !appLockStore.capabilities.isAvailable))
+
+                    if appLockStore.isEnabled {
+                        Picker("Automatisch sperren", selection: $appLockStore.timeout) {
+                            ForEach(AppLockTimeout.allCases) { option in
+                                Text(option.title).tag(option)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Sicherheit")
+                } footer: {
+                    if let lockError = appLockStore.errorMessage {
+                        Text(lockError)
+                            .foregroundStyle(.red)
+                    } else if !appLockStore.capabilities.isAvailable {
+                        Text("Richte Face ID, Touch ID oder einen Gerätecode in den iOS-Einstellungen ein, um die App-Sperre zu nutzen.")
+                    } else {
+                        Text("Schützt deine Finanzdaten beim Öffnen der App mit \(appLockStore.capabilities.biometryKind.lockOptionLabel).")
                     }
                 }
 
@@ -78,6 +115,9 @@ struct AccountSheetView: View {
             }
             .navigationTitle("Konto")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                appLockStore.refreshCapabilities()
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {

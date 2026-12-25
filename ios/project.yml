@@ -17,6 +17,7 @@ settings:
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     INFOPLIST_KEY_CFBundleDisplayName: Fairshare
     TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
   Fairshare:
@@ -26,6 +27,8 @@ targets:
       - path: Fairshare
         excludes:
           - "**/.DS_Store"
+          - "Resources/Info.plist"
+          - "Resources/Info-Debug.plist"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: online.schoenfeld.fairshare
@@ -34,6 +37,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_PREVIEWS: YES
         GENERATE_INFOPLIST_FILE: NO
+      configs:
+        Debug:
+          INFOPLIST_FILE: Fairshare/Resources/Info-Debug.plist
 
   FairshareTests:
     type: bundle.unit-test

@@ -6,13 +6,13 @@ import XCTest
 
 @MainActor
 final class BudgetStoreTests: XCTestCase {
-    private var suiteName: String!
-    private var defaults: UserDefaults!
+    private var suiteName = ""
+    private var defaults: UserDefaults = .standard
 
     override func setUp() {
         super.setUp()
         suiteName = "com.fairshare.tests.budgetstore.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        defaults = UserDefaults(suiteName: suiteName) ?? .standard
     }
 
     override func tearDown() {
@@ -22,10 +22,11 @@ final class BudgetStoreTests: XCTestCase {
 
     func testLoadsSummaryAndCategoriesAndShiftsMonths() async {
         let api = StubFairshareAPI()
-        await api.setCategoriesResult(.success([
-            CategoryResponse(id: 20, name: "Freizeit", type: .expense, rank: 2),
-            CategoryResponse(id: 10, name: "Wohnen", type: .expense, rank: 1),
-        ]))
+        await api.setCategoriesResult(
+            .success([
+                CategoryResponse(id: 20, name: "Freizeit", type: .expense, rank: 2),
+                CategoryResponse(id: 10, name: "Wohnen", type: .expense, rank: 1),
+            ]))
         await api.setMonthlySummaryHandler { month in
             let budgetPerPerson = Decimal(month.month * 100)
             return MonthlySummaryResponse(

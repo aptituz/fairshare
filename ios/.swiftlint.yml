@@ -1,0 +1,50 @@
+included:
+  - Fairshare
+  - FairshareTests
+
+excluded:
+  - DerivedData
+  - Fairshare.xcodeproj
+
+disabled_rules:
+  - file_length
+  - function_body_length
+  - identifier_name
+  - line_length
+  - multiple_closures_with_trailing_closure
+  - nesting
+  - opening_brace
+  - trailing_comma
+  - type_body_length
+
+opt_in_rules:
+  - closure_spacing
+  - discouraged_direct_init
+  - empty_count
+  - fatal_error_message
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - unowned_variable_capture
+
+force_cast: error
+force_try: error
+force_unwrapping: error
+
+custom_rules:
+  no_print:
+    name: "No print()"
+    included: "Fairshare/.*\\.swift"
+    regex: '(?<!\w)print\s*\('
+    message: "Use OSLog Logger instead of print() to avoid leaking sensitive data."
+    severity: error
+  no_nslog:
+    name: "No NSLog()"
+    included: "Fairshare/.*\\.swift"
+    regex: '(?<!\w)NSLog\s*\('
+    message: "Use OSLog Logger instead of NSLog()."
+    severity: error
+  no_arbitrary_loads:
+    name: "No NSAllowsArbitraryLoads"
+    regex: 'NSAllowsArbitraryLoads'
+    message: "Do not disable App Transport Security globally."
+    severity: error
