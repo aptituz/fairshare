@@ -3,3 +3,11 @@
 
 # Ignore Gradle build output directory
 build
+
+# Ignore Xcode user state and build artifacts
+ios/Fairshare.xcodeproj/xcuserdata
+ios/Fairshare.xcodeproj/project.xcworkspace/xcuserdata
+ios/DerivedData
+ios/*.xcresult
+*.xcuserstate
+

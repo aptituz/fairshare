@@ -1,0 +1,326 @@
+// Copyright (C) 2025 Patrick Schoenfeld <patrick.schoenfeld@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-only
+
+import XCTest
+@testable import Fairshare
+
+actor StubFairshareAPI: FairshareAPIProviding {
+    var currentURL = URL(string: "http://localhost:8080")!
+    var tokenPresent = false
+    var statusResult: Result<AuthStatusResponse, Error> = .success(AuthStatusResponse(ready: true))
+    var loginResult: Result<AuthResponse, Error> = .success(AuthResponse(token: "jwt"))
+    var setupResult: Result<AuthResponse, Error> = .success(AuthResponse(token: "setup-jwt"))
+    var refreshResult = false
+    var currentUserResult: Result<AuthUserResponse, Error> = .success(AuthUserResponse(username: "alex", name: "Alex"))
+    var changePasswordResult: Result<AuthResponse, Error> = .success(AuthResponse(token: "new-jwt"))
+    var categoriesResult: Result<[CategoryResponse], Error> = .success([])
+    var personsResult: Result<[PersonResponse], Error> = .success([])
+    var savingsAccountsResult: Result<[SavingsAccountResponse], Error> = .success([])
+    var budgetItemsResult: Result<[BudgetItemResponse], Error> = .success([])
+    var monthlySummaryHandler: @Sendable (YearMonth) throws -> MonthlySummaryResponse = { _ in
+        throw APIError.networkError("Not configured")
+    }
+    var yearlySummaryHandler: @Sendable (Int) throws -> YearlySummaryResponse = { year in
+        YearlySummaryResponse(year: year, months: [])
+    }
+    var yearlyExpensesHandler: @Sendable (Int, Int64?) throws -> YearlyExpenseSummaryResponse = { year, _ in
+        YearlyExpenseSummaryResponse(year: year, months: [])
+    }
+    var wealthSummaryResult: [SavingsAccountBalanceSummaryResponse] = []
+    var wealthBalancesResult: [SavingsAccountBalanceMonthResponse] = []
+    var exportPayloadData = Data("{\"version\":1}".utf8)
+    var importedPayloads: [Data] = []
+    var logoutCount = 0
+
+    func setStatusResult(_ result: Result<AuthStatusResponse, Error>) { statusResult = result }
+    func setTokenPresent(_ value: Bool) { tokenPresent = value }
+    func setRefreshResult(_ value: Bool) { refreshResult = value }
+    func setCategoriesResult(_ result: Result<[CategoryResponse], Error>) { categoriesResult = result }
+    func setPersonsResult(_ result: Result<[PersonResponse], Error>) { personsResult = result }
+    func setSavingsAccountsResult(_ result: Result<[SavingsAccountResponse], Error>) { savingsAccountsResult = result }
+    func setBudgetItemsResult(_ result: Result<[BudgetItemResponse], Error>) { budgetItemsResult = result }
+    func setMonthlySummaryHandler(_ handler: @escaping @Sendable (YearMonth) throws -> MonthlySummaryResponse) {
+        monthlySummaryHandler = handler
+    }
+
+    func baseURL() async -> URL { currentURL }
+    func setBaseURL(_ url: URL) async { currentURL = url }
+    func hasAccessToken() async -> Bool { tokenPresent }
+
+    func fetchAuthStatus() async throws -> AuthStatusResponse { try statusResult.get() }
+
+    func setup(username: String, password: String) async throws -> AuthResponse {
+        let response = try setupResult.get()
+        tokenPresent = true
+        return response
+    }
+
+    func login(username: String, password: String) async throws -> AuthResponse {
+        let response = try loginResult.get()
+        tokenPresent = true
+        return response
+    }
+
+    func refreshAccessToken() async -> Bool {
+        if refreshResult { tokenPresent = true }
+        return refreshResult
+    }
+
+    func logout() async {
+        logoutCount += 1
+        tokenPresent = false
+    }
+
+    func fetchCurrentUser() async throws -> AuthUserResponse { try currentUserResult.get() }
+
+    func changePassword(currentPassword: String, newPassword: String) async throws -> AuthResponse {
+        try changePasswordResult.get()
+    }
+
+    func fetchMonthlySummary(month: YearMonth) async throws -> MonthlySummaryResponse {
+        try monthlySummaryHandler(month)
+    }
+
+    func fetchYearlySummary(year: Int) async throws -> YearlySummaryResponse {
+        try yearlySummaryHandler(year)
+    }
+
+    func fetchYearlyExpenses(year: Int, personId: Int64?) async throws -> YearlyExpenseSummaryResponse {
+        try yearlyExpensesHandler(year, personId)
+    }
+
+    func fetchCategories() async throws -> [CategoryResponse] { try categoriesResult.get() }
+
+    func createCategory(_ request: CreateCategoryRequest) async throws -> CategoryResponse {
+        CategoryResponse(id: 99, name: request.name, type: request.type, rank: 99)
+    }
+
+    func updateCategory(id: Int64, _ request: UpdateCategoryRequest) async throws -> CategoryResponse {
+        CategoryResponse(id: id, name: request.name, type: .expense, rank: 1)
+    }
+
+    func deleteCategory(id: Int64) async throws {}
+
+    func fetchPersons() async throws -> [PersonResponse] { try personsResult.get() }
+
+    func createPerson(_ request: CreatePersonRequest) async throws -> PersonResponse {
+        PersonResponse(id: 99, name: request.name, username: request.name.lowercased(), hasPassword: false)
+    }
+
+    func updatePerson(id: Int64, _ request: UpdatePersonRequest) async throws -> PersonResponse {
+        PersonResponse(id: id, name: request.name, username: request.username, hasPassword: true)
+    }
+
+    func setPersonPassword(id: Int64, newPassword: String) async throws {}
+
+    func fetchSavingsAccounts() async throws -> [SavingsAccountResponse] { try savingsAccountsResult.get() }
+
+    func createSavingsAccount(_ request: CreateSavingsAccountRequest) async throws -> SavingsAccountResponse {
+        SavingsAccountResponse(id: 99, name: request.name, owner: nil, startDate: request.startDate, endDate: request.endDate)
+    }
+
+    func updateSavingsAccount(id: Int64, _ request: UpdateSavingsAccountRequest) async throws -> SavingsAccountResponse {
+        SavingsAccountResponse(id: id, name: request.name, owner: nil, startDate: request.startDate, endDate: request.endDate)
+    }
+
+    func deleteSavingsAccount(id: Int64) async throws {}
+
+    func fetchWealthSummary(year: Int) async throws -> [SavingsAccountBalanceSummaryResponse] { wealthSummaryResult }
+    func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse] { wealthBalancesResult }
+
+    func createSavingsAccountBalance(
+        accountId: Int64,
+        request: CreateSavingsAccountBalanceRequest
+    ) async throws -> SavingsAccountBalanceResponse {
+        SavingsAccountBalanceResponse(
+            id: 1,
+            savingsAccountId: accountId,
+            balanceDate: request.balanceDate,
+            balanceAmount: request.balanceAmount
+        )
+    }
+
+    func createSavingsAccountBalancesBulk(
+        _ request: CreateSavingsAccountBalancesRequest
+    ) async throws -> [SavingsAccountBalanceResponse] {
+        request.balances.enumerated().map { idx, entry in
+            SavingsAccountBalanceResponse(
+                id: Int64(idx + 1),
+                savingsAccountId: entry.savingsAccountId,
+                balanceDate: request.balanceDate,
+                balanceAmount: entry.balanceAmount
+            )
+        }
+    }
+
+    func deleteSavingsAccountBalance(id: Int64) async throws {}
+
+    func fetchBudgetItems(type: BudgetItemType?, month: YearMonth?) async throws -> [BudgetItemResponse] {
+        try budgetItemsResult.get()
+    }
+
+    func createBudgetItem(_ request: CreateBudgetItemRequest) async throws -> BudgetItemResponse {
+        BudgetItemResponse(
+            id: 99,
+            name: request.name,
+            amount: request.amount,
+            type: request.type,
+            frequency: request.frequency ?? .monthly,
+            monthlyAmount: request.amount,
+            planned: request.planned ?? true,
+            startDate: request.startDate ?? "2026-01-01"
+        )
+    }
+
+    func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse {
+        BudgetItemResponse(
+            id: id,
+            name: request.name,
+            amount: request.amount,
+            type: .expense,
+            frequency: request.frequency ?? .monthly,
+            monthlyAmount: request.amount,
+            planned: request.planned ?? true,
+            startDate: request.startDate ?? "2026-01-01"
+        )
+    }
+
+    func deleteBudgetItem(id: Int64) async throws {}
+
+    func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse {
+        BudgetItemResponse(
+            id: id,
+            name: "Override",
+            amount: request.amount,
+            type: .expense,
+            frequency: .monthly,
+            monthlyAmount: request.amount,
+            planned: true,
+            startDate: "\(request.month)-01"
+        )
+    }
+
+    func changeBudgetItemValue(id: Int64, _ request: BudgetItemValueChangeRequest) async throws -> BudgetItemResponse {
+        BudgetItemResponse(
+            id: id,
+            name: "Changed",
+            amount: request.amount,
+            type: .expense,
+            frequency: .monthly,
+            monthlyAmount: request.amount,
+            planned: true,
+            startDate: "\(request.startMonth)-01"
+        )
+    }
+
+    func suspendBudgetItem(id: Int64, _ request: SuspendBudgetItemRequest) async throws -> BudgetItemResponse {
+        BudgetItemResponse(
+            id: id,
+            name: "Suspended",
+            amount: 0,
+            type: .expense,
+            frequency: .monthly,
+            monthlyAmount: 0,
+            planned: true,
+            suspendedForMonth: true,
+            startDate: "\(request.startMonth)-01"
+        )
+    }
+
+    func resumeBudgetItem(id: Int64, _ request: ResumeBudgetItemRequest) async throws -> BudgetItemResponse {
+        BudgetItemResponse(
+            id: id,
+            name: "Resumed",
+            amount: 100,
+            type: .expense,
+            frequency: .monthly,
+            monthlyAmount: 100,
+            planned: true,
+            suspendedForMonth: false,
+            startDate: "\(request.startMonth)-01"
+        )
+    }
+
+    func fetchBudgetItemHistory(id: Int64) async throws -> [BudgetItemHistoryEntryResponse] { [] }
+    func deleteBudgetItemSuspension(id: Int64) async throws {}
+
+    func fetchBudgetItemDueDates(id: Int64, year: Int) async throws -> BudgetItemDueDatesResponse {
+        BudgetItemDueDatesResponse(
+            budgetItemId: id,
+            name: "Item",
+            amount: 100,
+            type: .expense,
+            frequency: .yearly,
+            dueDate: "\(year)-01",
+            startDate: "\(year)-01-01",
+            endDate: nil,
+            category: nil,
+            person: nil,
+            dueDates: ["\(year)-01"]
+        )
+    }
+
+    func createCategoryCorrection(_ request: CategoryCorrectionRequest) async throws -> BudgetItemResponse? { nil }
+    func exportData() async throws -> Data { exportPayloadData }
+    func importData(_ payloadData: Data) async throws { importedPayloads.append(payloadData) }
+}
+
+@MainActor
+final class AuthStoreTests: XCTestCase {
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "com.fairshare.tests.authstore.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    func testBootstrapDetectsSetupRequiredWhenNotReady() async {
+        let api = StubFairshareAPI()
+        await api.setStatusResult(.success(AuthStatusResponse(ready: false)))
+        let serverConfig = ServerConfigurationStore(userDefaults: defaults)
+        let store = AuthStore(api: api, serverConfig: serverConfig)
+
+        await store.bootstrap()
+
+        XCTAssertEqual(store.phase, .unauthenticated)
+        XCTAssertTrue(store.setupRequired)
+        XCTAssertTrue(store.statusLoaded)
+    }
+
+    func testBootstrapRestoresSessionViaRefreshToken() async {
+        let api = StubFairshareAPI()
+        await api.setRefreshResult(true)
+        let serverConfig = ServerConfigurationStore(userDefaults: defaults)
+        let store = AuthStore(api: api, serverConfig: serverConfig)
+
+        await store.bootstrap()
+
+        XCTAssertEqual(store.phase, .authenticated(AuthUserResponse(username: "alex", name: "Alex")))
+        XCTAssertTrue(store.isAuthenticated)
+    }
+
+    func testLoginAndLogoutLifecycle() async {
+        let api = StubFairshareAPI()
+        let serverConfig = ServerConfigurationStore(userDefaults: defaults)
+        let store = AuthStore(api: api, serverConfig: serverConfig)
+
+        await store.bootstrap()
+        XCTAssertEqual(store.phase, .unauthenticated)
+
+        let success = await store.submitCredentials(username: "alex", password: "secret")
+        XCTAssertTrue(success)
+        XCTAssertEqual(store.currentUser?.username, "alex")
+
+        await store.logout()
+        XCTAssertEqual(store.phase, .unauthenticated)
+        let logouts = await api.logoutCount
+        XCTAssertEqual(logouts, 1)
+    }
+}
