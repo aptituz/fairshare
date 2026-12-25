@@ -18,7 +18,7 @@ enum ServerConfigurationError: LocalizedError, Equatable {
 @MainActor
 @Observable
 final class ServerConfigurationStore {
-    static let defaultBaseURLString = "http://localhost:8080"
+    static let defaultBaseURLString = "https://fairshare.schoenfeld.online/fairshare"
     private static let storageKey = "fairshare.serverBaseURL"
 
     private let userDefaults: UserDefaults
