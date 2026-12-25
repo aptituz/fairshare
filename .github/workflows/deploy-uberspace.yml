@@ -166,6 +166,10 @@ jobs:
 
             write_frontend_htaccess() {
               cat > "${FRONTEND_DIR}/.htaccess" <<'HTACCESS'
+            <Files "apple-app-site-association">
+              ForceType application/json
+            </Files>
+
             RewriteEngine On
             RewriteBase /fairshare/
 

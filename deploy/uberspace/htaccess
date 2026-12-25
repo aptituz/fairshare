@@ -1,3 +1,7 @@
+<Files "apple-app-site-association">
+  ForceType application/json
+</Files>
+
 RewriteEngine On
 RewriteBase /fairshare/
 

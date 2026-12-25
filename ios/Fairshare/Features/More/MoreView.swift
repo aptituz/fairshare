@@ -1,0 +1,71 @@
+// Copyright (C) 2025 Patrick Schoenfeld <patrick.schoenfeld@gmail.com>
+// SPDX-License-Identifier: GPL-3.0-only
+
+import SwiftUI
+
+struct MoreView: View {
+    @Bindable var authStore: AuthStore
+    @Bindable var budgetStore: BudgetStore
+    let onOpenAccount: () -> Void
+
+    var body: some View {
+        List {
+            Section("Auswertung") {
+                NavigationLink {
+                    YearlyOverviewView(store: budgetStore, onOpenAccount: onOpenAccount)
+                } label: {
+                    Label("Jahresübersicht", systemImage: "chart.bar")
+                }
+            }
+
+            Section("Stammdaten") {
+                NavigationLink {
+                    CategoriesView(store: budgetStore)
+                } label: {
+                    Label("Kategorien", systemImage: "tag")
+                }
+
+                NavigationLink {
+                    PersonsView(store: budgetStore)
+                } label: {
+                    Label("Personen", systemImage: "person.3")
+                }
+
+                NavigationLink {
+                    SavingsAccountsView(store: budgetStore)
+                } label: {
+                    Label("Sparkonten", systemImage: "building.columns")
+                }
+
+                NavigationLink {
+                    DataTransferView(store: budgetStore)
+                } label: {
+                    Label("Import / Export", systemImage: "arrow.up.arrow.down.circle")
+                }
+            }
+
+            Section("Konto") {
+                Button(action: onOpenAccount) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.crop.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.tint)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(authStore.currentUser?.displayName ?? "Konto")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.primary)
+                            Text(authStore.serverConfig.baseURLString)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Mehr")
+    }
+}

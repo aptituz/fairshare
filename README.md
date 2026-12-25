@@ -8,6 +8,7 @@ summary.
 
 - Backend: Kotlin + Spring Boot + SQLite (Liquibase for migrations)
 - Frontend: Vue.js
+- iOS App: SwiftUI (`ios/`, generated with XcodeGen)
 - Docker Compose for running the backend
 
 ## Run for testing
@@ -31,6 +32,25 @@ npm run dev
 ```
 
 Vite will print the local URL, typically `http://localhost:5173`.
+
+### iOS App
+
+The native iOS app lives in `ios/` and uses [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`ios/project.yml`):
+
+```bash
+cd ios
+xcodegen generate
+open Fairshare.xcodeproj
+```
+
+Run tests from the command line:
+
+```bash
+cd ios
+xcodebuild test -project Fairshare.xcodeproj -scheme Fairshare -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+By default the app connects to `http://localhost:8080`, and the backend URL can be changed directly on the login screen via the Server Settings button.
 
 ### Quick API check
 
