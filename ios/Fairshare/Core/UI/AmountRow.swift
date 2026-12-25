@@ -5,13 +5,13 @@ import SwiftUI
 
 struct AmountRow: View {
     let title: String
-    var subtitle: String? = nil
+    var subtitle: String?
     let amount: Decimal?
     var isEmphasized: Bool = false
-    var titleColor: Color? = nil
-    var amountColor: Color? = nil
+    var titleColor: Color?
+    var amountColor: Color?
     var useTintForAmount: Bool = false
-    var badgeText: String? = nil
+    var badgeText: String?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {

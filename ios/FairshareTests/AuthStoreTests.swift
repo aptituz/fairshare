@@ -267,21 +267,17 @@ actor StubFairshareAPI: FairshareAPIProviding {
 
 @MainActor
 final class AuthStoreTests: XCTestCase {
-    private var suiteName: String!
-    private var defaults: UserDefaults!
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "com.fairshare.tests.authstore.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+    private func makeDefaults() -> UserDefaults {
+        let suiteName = "com.fairshare.tests.authstore.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        addTeardownBlock {
+            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+        }
+        return defaults
     }
 
     func testBootstrapDetectsSetupRequiredWhenNotReady() async {
+        let defaults = makeDefaults()
         let api = StubFairshareAPI()
         await api.setStatusResult(.success(AuthStatusResponse(ready: false)))
         let serverConfig = ServerConfigurationStore(userDefaults: defaults)
@@ -295,6 +291,7 @@ final class AuthStoreTests: XCTestCase {
     }
 
     func testBootstrapRestoresSessionViaRefreshToken() async {
+        let defaults = makeDefaults()
         let api = StubFairshareAPI()
         await api.setRefreshResult(true)
         let serverConfig = ServerConfigurationStore(userDefaults: defaults)
@@ -307,6 +304,7 @@ final class AuthStoreTests: XCTestCase {
     }
 
     func testLoginAndLogoutLifecycle() async {
+        let defaults = makeDefaults()
         let api = StubFairshareAPI()
         let serverConfig = ServerConfigurationStore(userDefaults: defaults)
         let store = AuthStore(api: api, serverConfig: serverConfig)

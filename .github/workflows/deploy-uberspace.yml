@@ -4,6 +4,9 @@ on:
   push:
     branches: ["main"]
 
+permissions:
+  contents: read
+
 env:
   FAIRSHARE_RELEASE_ID: ${{ github.run_id }}-${{ github.sha }}
 

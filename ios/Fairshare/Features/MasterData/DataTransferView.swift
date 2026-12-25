@@ -4,6 +4,47 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum ImportPayloadValidator {
+    static let maxFileSizeBytes = 20 * 1024 * 1024
+
+    enum ValidationError: LocalizedError, Equatable {
+        case fileTooLarge(maxMegabytes: Int)
+        case invalidJSON
+
+        var errorDescription: String? {
+            switch self {
+            case let .fileTooLarge(maxMegabytes):
+                return "Die ausgewählte Datei ist zu groß (maximal \(maxMegabytes) MB)."
+            case .invalidJSON:
+                return "Die ausgewählte Datei enthält kein gültiges JSON."
+            }
+        }
+    }
+
+    static func loadAndValidate(from url: URL, maxBytes: Int = maxFileSizeBytes) throws -> Data {
+        let maxMegabytes = max(1, maxBytes / (1024 * 1024))
+        if let resourceValues = try? url.resourceValues(forKeys: [.fileSizeKey]),
+            let fileSize = resourceValues.fileSize,
+            fileSize > maxBytes
+        {
+            throw ValidationError.fileTooLarge(maxMegabytes: maxMegabytes)
+        }
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        return try validate(data: data, maxBytes: maxBytes)
+    }
+
+    static func validate(data: Data, maxBytes: Int = maxFileSizeBytes) throws -> Data {
+        let maxMegabytes = max(1, maxBytes / (1024 * 1024))
+        guard data.count <= maxBytes else {
+            throw ValidationError.fileTooLarge(maxMegabytes: maxMegabytes)
+        }
+        guard (try? JSONSerialization.jsonObject(with: data)) != nil else {
+            throw ValidationError.invalidJSON
+        }
+        return data
+    }
+}
+
 struct JSONExportDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
 
@@ -117,7 +158,7 @@ struct DataTransferView: View {
             let rawData = try await store.exportData()
             let formattedData: Data
             if let jsonObj = try? JSONSerialization.jsonObject(with: rawData),
-               let pretty = try? JSONSerialization.data(withJSONObject: jsonObj, options: [.prettyPrinted, .sortedKeys])
+                let pretty = try? JSONSerialization.data(withJSONObject: jsonObj, options: [.prettyPrinted, .sortedKeys])
             {
                 formattedData = pretty
             } else {
@@ -222,11 +263,11 @@ private struct ImportDataSheet: View {
                 }
             }
             do {
-                let data = try Data(contentsOf: url)
-                // Verify valid JSON before allowing import.
-                _ = try JSONSerialization.jsonObject(with: data)
+                let data = try ImportPayloadValidator.loadAndValidate(from: url)
                 selectedPayloadData = data
                 selectedFileName = url.lastPathComponent
+            } catch let validationError as ImportPayloadValidator.ValidationError {
+                errorMessage = validationError.localizedDescription
             } catch {
                 errorMessage = "Ungültige JSON-Datei: \(error.localizedDescription)"
             }

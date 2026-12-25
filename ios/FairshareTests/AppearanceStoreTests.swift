@@ -6,21 +6,17 @@ import XCTest
 
 @MainActor
 final class AppearanceStoreTests: XCTestCase {
-    private var suiteName: String!
-    private var defaults: UserDefaults!
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "com.fairshare.tests.appearance.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+    private func makeDefaults() -> UserDefaults {
+        let suiteName = "com.fairshare.tests.appearance.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        addTeardownBlock {
+            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+        }
+        return defaults
     }
 
     func testDefaultsToLightAndPersistsSelection() {
+        let defaults = makeDefaults()
         let store = AppearanceStore(userDefaults: defaults)
         XCTAssertEqual(store.appearance, .light)
         XCTAssertEqual(store.appearance.colorScheme, .light)

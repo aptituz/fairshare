@@ -8,6 +8,7 @@ struct FairshareApp: App {
     @State private var authStore: AuthStore
     @State private var budgetStore: BudgetStore
     @State private var appearanceStore: AppearanceStore
+    @State private var appLockStore: AppLockStore
 
     init() {
         let serverConfig = ServerConfigurationStore()
@@ -22,6 +23,7 @@ struct FairshareApp: App {
         _authStore = State(initialValue: authStore)
         _budgetStore = State(initialValue: budgetStore)
         _appearanceStore = State(initialValue: AppearanceStore())
+        _appLockStore = State(initialValue: AppLockStore())
     }
 
     var body: some Scene {
@@ -29,7 +31,8 @@ struct FairshareApp: App {
             RootView(
                 authStore: authStore,
                 budgetStore: budgetStore,
-                appearanceStore: appearanceStore
+                appearanceStore: appearanceStore,
+                appLockStore: appLockStore
             )
             .preferredColorScheme(appearanceStore.appearance.colorScheme)
         }

@@ -395,7 +395,8 @@ private struct BalanceFormSheet: View {
         self.editingBalance = editingBalance
         self.onSaved = onSaved
 
-        let defaultDate = ISODateHelper.date(from: editingBalance?.balanceDate)
+        let defaultDate =
+            ISODateHelper.date(from: editingBalance?.balanceDate)
             ?? ISODateHelper.date(from: ISODateHelper.monthStartISOString(for: store.selectedMonth))
             ?? Date()
         _date = State(initialValue: defaultDate)
@@ -464,7 +465,7 @@ private struct BalanceFormSheet: View {
             }
             .onChange(of: isoDate) { _, _ in
                 if let current = selectedAccountId,
-                   !availableAccounts.contains(where: { $0.id == current })
+                    !availableAccounts.contains(where: { $0.id == current })
                 {
                     selectedAccountId = availableAccounts.first?.id
                 }
@@ -474,7 +475,7 @@ private struct BalanceFormSheet: View {
 
     private func save() {
         guard let accountId = selectedAccountId,
-              let amount = DecimalInputParser.parse(amountText)
+            let amount = DecimalInputParser.parse(amountText)
         else {
             return
         }
@@ -510,7 +511,8 @@ private struct BulkBalancesSheet: View {
     init(store: BudgetStore, onSaved: @escaping () -> Void) {
         self.store = store
         self.onSaved = onSaved
-        let defaultDate = ISODateHelper.date(from: ISODateHelper.monthStartISOString(for: store.selectedMonth))
+        let defaultDate =
+            ISODateHelper.date(from: ISODateHelper.monthStartISOString(for: store.selectedMonth))
             ?? Date()
         _date = State(initialValue: defaultDate)
     }
@@ -526,8 +528,8 @@ private struct BulkBalancesSheet: View {
     private var filledEntries: [SavingsAccountBalanceInput] {
         availableAccounts.compactMap { account in
             guard let id = account.id,
-                  let text = amountsByAccountId[id],
-                  let value = DecimalInputParser.parse(text)
+                let text = amountsByAccountId[id],
+                let value = DecimalInputParser.parse(text)
             else {
                 return nil
             }

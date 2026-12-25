@@ -51,7 +51,7 @@ final class AppearanceStore {
     init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
         if let saved = userDefaults.string(forKey: Self.storageKey),
-           let parsed = AppAppearance(rawValue: saved)
+            let parsed = AppAppearance(rawValue: saved)
         {
             self.appearance = parsed
         } else {

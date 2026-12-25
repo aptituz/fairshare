@@ -30,7 +30,13 @@ struct ServerSettingsSheet: View {
                 } header: {
                     Text("Fairshare-Server")
                 } footer: {
-                    Text("Gib die Basis-URL deines Fairshare-Backends an (z. B. http://localhost:8080 oder https://deine-domain.de/fairshare).")
+                    #if DEBUG
+                    Text(
+                        "Gib die Basis-URL deines Fairshare-Backends an (z. B. https://deine-domain.de/fairshare oder lokal http://localhost:8080)."
+                    )
+                    #else
+                    Text("Gib die HTTPS-Basis-URL deines Fairshare-Backends an (z. B. https://deine-domain.de/fairshare).")
+                    #endif
                 }
 
                 if let validationError {

@@ -9,6 +9,7 @@ struct MainNavigationView: View {
     @Bindable var authStore: AuthStore
     @Bindable var budgetStore: BudgetStore
     @Bindable var appearanceStore: AppearanceStore
+    @Bindable var appLockStore: AppLockStore
 
     @State private var selectedTab: CompactTab = .overview
     @State private var sidebarSelection: SidebarDestination? = .overview
@@ -25,7 +26,8 @@ struct MainNavigationView: View {
         .sheet(isPresented: $isAccountSheetPresented) {
             AccountSheetView(
                 authStore: authStore,
-                appearanceStore: appearanceStore
+                appearanceStore: appearanceStore,
+                appLockStore: appLockStore
             )
             .preferredColorScheme(appearanceStore.appearance.colorScheme)
         }

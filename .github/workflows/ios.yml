@@ -19,6 +19,9 @@ on:
         required: false
         default: false
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test-ios:
     runs-on: macos-15
@@ -37,15 +40,27 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Install XcodeGen
+      - name: Install XcodeGen and SwiftLint
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
+          if ! command -v swiftlint >/dev/null 2>&1; then
+            brew install swiftlint
+          fi
           xcodegen --version
+          swiftlint version
 
-      - name: Generate Xcode project
-        run: xcodegen generate
+      - name: Generate Xcode project and verify no drift
+        run: |
+          xcodegen generate
+          git diff --exit-code Fairshare.xcodeproj
+
+      - name: Lint Swift code (SwiftLint)
+        run: swiftlint lint --strict --config .swiftlint.yml
+
+      - name: Lint Swift formatting (swift-format)
+        run: xcrun swift-format lint --strict --configuration .swift-format --recursive Fairshare FairshareTests
 
       - name: Pick iPhone Simulator
         id: simulator
@@ -68,6 +83,17 @@ jobs:
           echo "Using simulator UDID: $SIMULATOR_ID"
           echo "id=$SIMULATOR_ID" >> "$GITHUB_OUTPUT"
 
+      - name: Static analysis (Xcode Analyze)
+        run: |
+          xcodebuild analyze \
+            -project Fairshare.xcodeproj \
+            -scheme Fairshare \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+
       - name: Build and run unit tests (iOS Simulator)
         run: |
           xcodebuild test \
@@ -77,7 +103,8 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" \
             -derivedDataPath DerivedData \
             -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
 
       - name: Build Release (iOS device, unsigned)
         run: |
@@ -88,7 +115,8 @@ jobs:
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -derivedDataPath DerivedData \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
 
       - name: Upload test results on failure
         if: failure()
@@ -96,6 +124,7 @@ jobs:
         with:
           name: ios-test-results
           path: ios/TestResults.xcresult
+          retention-days: 7
           if-no-files-found: ignore
 
   archive-and-sign-ios:
@@ -149,6 +178,7 @@ jobs:
           XCODE_PROFILES_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$PROFILES_DIR" "$XCODE_PROFILES_DIR"
           PROFILE_UUID=$(security cms -D -i "$PROFILE_PATH" | plutil -extract UUID raw -)
+          echo "$PROFILE_UUID" > "$RUNNER_TEMP/profile.uuid"
           cp "$PROFILE_PATH" "$PROFILES_DIR/${PROFILE_UUID}.mobileprovision"
           cp "$PROFILE_PATH" "$XCODE_PROFILES_DIR/${PROFILE_UUID}.mobileprovision"
 
@@ -180,6 +210,7 @@ jobs:
         with:
           name: fairshare-ios-ipa
           path: ${{ runner.temp }}/export/*.ipa
+          retention-days: 7
 
       - name: Upload to TestFlight (optional)
         if: github.event_name == 'workflow_dispatch' && inputs.upload_to_testflight == true
@@ -202,5 +233,10 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/fairshare-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/distribution.p12" "$RUNNER_TEMP/appstore.mobileprovision"
+          if [ -f "$RUNNER_TEMP/profile.uuid" ]; then
+            PROFILE_UUID=$(cat "$RUNNER_TEMP/profile.uuid")
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+          fi
+          rm -f "$RUNNER_TEMP/distribution.p12" "$RUNNER_TEMP/appstore.mobileprovision" "$RUNNER_TEMP/profile.uuid"
           rm -rf "$HOME/.appstoreconnect/private_keys"

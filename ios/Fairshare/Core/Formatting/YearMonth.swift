@@ -31,10 +31,10 @@ struct YearMonth: Equatable, Hashable, Comparable, Sendable {
     init?(apiString: String) {
         let parts = apiString.split(separator: "-")
         guard parts.count == 2,
-              let year = Int(parts[0]),
-              let month = Int(parts[1]),
-              (1...12).contains(month),
-              (1900...9999).contains(year)
+            let year = Int(parts[0]),
+            let month = Int(parts[1]),
+            (1...12).contains(month),
+            (1900...9999).contains(year)
         else {
             return nil
         }
