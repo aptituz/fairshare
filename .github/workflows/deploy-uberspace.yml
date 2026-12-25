@@ -168,16 +168,49 @@ jobs:
               cat > "${FRONTEND_DIR}/.htaccess" <<'HTACCESS'
             <Files "apple-app-site-association">
               ForceType application/json
+              Require all granted
             </Files>
 
             RewriteEngine On
             RewriteBase /fairshare/
 
+            RewriteRule ^\.well-known/ - [L]
             RewriteRule ^api/ - [L]
             RewriteCond %{REQUEST_FILENAME} !-f
             RewriteCond %{REQUEST_FILENAME} !-d
             RewriteRule . /fairshare/index.html [L]
             HTACCESS
+            }
+
+            sync_well_known_aasa() {
+              local source_aasa="${FRONTEND_DIR}/.well-known/apple-app-site-association"
+              if [ ! -f "$source_aasa" ]; then
+                return 0
+              fi
+
+              local domain
+              domain="$(printf '%s' "$HEALTHCHECK_URL" | sed -E 's|^https?://([^/:]+).*|\1|')"
+              local target_webroot="$PUBLIC_ROOT"
+              if [ -n "$domain" ] && [ -e "/var/www/virtual/${USER}/${domain}" ]; then
+                target_webroot="/var/www/virtual/${USER}/${domain}"
+              fi
+
+              local well_known_dir="${target_webroot}/.well-known"
+              mkdir -p "$well_known_dir"
+              chmod 755 "$well_known_dir"
+              if [ ! "$source_aasa" -ef "${well_known_dir}/apple-app-site-association" ]; then
+                cp "$source_aasa" "${well_known_dir}/apple-app-site-association"
+              fi
+              chmod 644 "${well_known_dir}/apple-app-site-association"
+              cat > "${well_known_dir}/.htaccess" <<'WELLKNOWN'
+            RewriteEngine Off
+            <Files "apple-app-site-association">
+              ForceType application/json
+              Require all granted
+            </Files>
+            WELLKNOWN
+              chmod 644 "${well_known_dir}/.htaccess"
+              log "Published AASA to ${well_known_dir}/apple-app-site-association"
             }
 
             capture_current_release() {
@@ -264,6 +297,7 @@ jobs:
               write_frontend_htaccess
               capture_current_release
               point_live_release
+              sync_well_known_aasa
               restart_backend
 
               if wait_for_healthcheck; then

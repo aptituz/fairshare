@@ -1,10 +1,12 @@
 <Files "apple-app-site-association">
   ForceType application/json
+  Require all granted
 </Files>
 
 RewriteEngine On
 RewriteBase /fairshare/
 
+RewriteRule ^\.well-known/ - [L]
 RewriteRule ^api/ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
