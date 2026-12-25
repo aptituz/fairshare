@@ -58,21 +58,17 @@ private final class MutableClock: @unchecked Sendable {
 
 @MainActor
 final class AppLockStoreTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults: UserDefaults = .standard
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "com.fairshare.tests.applock.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName) ?? .standard
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+    private func makeDefaults() -> UserDefaults {
+        let suiteName = "com.fairshare.tests.applock.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        addTeardownBlock {
+            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+        }
+        return defaults
     }
 
     func testDefaultsToDisabledAndUnlocked() {
+        let defaults = makeDefaults()
         let store = AppLockStore(userDefaults: defaults, authenticator: StubDeviceAuthenticator())
         XCTAssertFalse(store.isEnabled)
         XCTAssertFalse(store.isLocked)
@@ -80,6 +76,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testColdLaunchStartsLockedWhenEnabled() async {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(nextResult: .success)
         let store = AppLockStore(userDefaults: defaults, authenticator: auth)
         let enabled = await store.setEnabled(true)
@@ -93,6 +90,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testEnablingRequiresAuthenticationAndFailsWhenUnavailable() async {
+        let defaults = makeDefaults()
         let unavailableAuth = StubDeviceAuthenticator(
             capabilities: DeviceAuthCapabilities(isAvailable: false, biometryKind: .none)
         )
@@ -113,6 +111,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testDisablingRequiresAuthentication() async {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(nextResult: .success)
         let store = AppLockStore(userDefaults: defaults, authenticator: auth)
         _ = await store.setEnabled(true)
@@ -131,6 +130,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testUnlockTransitionsLockedState() async {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(nextResult: .success)
         let initial = AppLockStore(userDefaults: defaults, authenticator: auth)
         _ = await initial.setEnabled(true)
@@ -152,6 +152,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testImmediateTimeoutLocksOnBackgroundAndNotOnInactive() async {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(nextResult: .success)
         let store = AppLockStore(userDefaults: defaults, authenticator: auth)
         _ = await store.setEnabled(true)
@@ -165,6 +166,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testDelayedTimeoutLocksOnlyAfterElapsedDuration() async {
+        let defaults = makeDefaults()
         let clock = MutableClock()
         let auth = StubDeviceAuthenticator(nextResult: .success)
         let store = AppLockStore(
@@ -194,6 +196,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testLogoutClearsLockedState() async {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(nextResult: .success)
         let store = AppLockStore(userDefaults: defaults, authenticator: auth)
         _ = await store.setEnabled(true)
@@ -206,6 +209,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testAutoEnablesAppLockAfterFirstLoginWhenAvailable() {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(
             capabilities: DeviceAuthCapabilities(isAvailable: true, biometryKind: .faceID)
         )
@@ -225,6 +229,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testDoesNotAutoEnableAfterExplicitOptOut() async {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(
             capabilities: DeviceAuthCapabilities(isAvailable: true, biometryKind: .faceID),
             nextResult: .success
@@ -243,6 +248,7 @@ final class AppLockStoreTests: XCTestCase {
     }
 
     func testDoesNotAutoEnableWhenDeviceAuthUnavailable() {
+        let defaults = makeDefaults()
         let auth = StubDeviceAuthenticator(
             capabilities: DeviceAuthCapabilities(isAvailable: false, biometryKind: .none)
         )

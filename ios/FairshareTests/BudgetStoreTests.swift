@@ -6,21 +6,17 @@ import XCTest
 
 @MainActor
 final class BudgetStoreTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults: UserDefaults = .standard
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "com.fairshare.tests.budgetstore.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName) ?? .standard
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+    private func makeDefaults() -> UserDefaults {
+        let suiteName = "com.fairshare.tests.budgetstore.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        addTeardownBlock {
+            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+        }
+        return defaults
     }
 
     func testLoadsSummaryAndCategoriesAndShiftsMonths() async {
+        let defaults = makeDefaults()
         let api = StubFairshareAPI()
         await api.setCategoriesResult(
             .success([
@@ -70,6 +66,7 @@ final class BudgetStoreTests: XCTestCase {
     }
 
     func testTriggersUnauthorizedCallbackOn401() async {
+        let defaults = makeDefaults()
         let api = StubFairshareAPI()
         await api.setMonthlySummaryHandler { _ in
             throw APIError.httpError(

@@ -6,26 +6,23 @@ import XCTest
 
 @MainActor
 final class ServerConfigurationStoreTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults: UserDefaults = .standard
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "com.fairshare.tests.serverconfig.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName) ?? .standard
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+    private func makeDefaults() -> UserDefaults {
+        let suiteName = "com.fairshare.tests.serverconfig.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        addTeardownBlock {
+            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
+        }
+        return defaults
     }
 
     func testDefaultsToProductionServer() {
+        let defaults = makeDefaults()
         let store = ServerConfigurationStore(userDefaults: defaults)
         XCTAssertEqual(store.baseURLString, "https://fairshare.schoenfeld.online/fairshare")
     }
 
     func testNormalizesTrailingSlashAndPreservesSubpath() throws {
+        let defaults = makeDefaults()
         let store = ServerConfigurationStore(userDefaults: defaults, allowInsecureLocalHTTP: false)
         let url = try store.updateBaseURL("  https://budget.example.com/fairshare///  ")
         XCTAssertEqual(url.absoluteString, "https://budget.example.com/fairshare")
@@ -35,6 +32,7 @@ final class ServerConfigurationStoreTests: XCTestCase {
     }
 
     func testRejectsInvalidURLs() {
+        let defaults = makeDefaults()
         let store = ServerConfigurationStore(userDefaults: defaults, allowInsecureLocalHTTP: false)
         XCTAssertThrowsError(try store.updateBaseURL("ftp://example.com")) { error in
             XCTAssertEqual(error as? ServerConfigurationError, .invalidURL)
@@ -48,6 +46,7 @@ final class ServerConfigurationStoreTests: XCTestCase {
     }
 
     func testRejectsEmbeddedCredentialsInURL() {
+        let defaults = makeDefaults()
         let store = ServerConfigurationStore(userDefaults: defaults, allowInsecureLocalHTTP: true)
         XCTAssertThrowsError(try store.updateBaseURL("https://user:pass@example.com/fairshare")) { error in
             XCTAssertEqual(error as? ServerConfigurationError, .credentialsNotAllowed)
@@ -58,6 +57,7 @@ final class ServerConfigurationStoreTests: XCTestCase {
     }
 
     func testReleaseModeRejectsAllCleartextHTTPURLs() {
+        let defaults = makeDefaults()
         let store = ServerConfigurationStore(userDefaults: defaults, allowInsecureLocalHTTP: false)
         XCTAssertThrowsError(try store.updateBaseURL("http://localhost:8080")) { error in
             XCTAssertEqual(error as? ServerConfigurationError, .insecureSchemeNotAllowed)
@@ -71,6 +71,7 @@ final class ServerConfigurationStoreTests: XCTestCase {
     }
 
     func testDebugModeAllowsLocalHTTPAndRejectsRemoteHTTP() throws {
+        let defaults = makeDefaults()
         let store = ServerConfigurationStore(userDefaults: defaults, allowInsecureLocalHTTP: true)
         XCTAssertEqual(try store.updateBaseURL("http://localhost:8080").absoluteString, "http://localhost:8080")
         XCTAssertEqual(try store.updateBaseURL("http://127.0.0.1:8080").absoluteString, "http://127.0.0.1:8080")
@@ -86,6 +87,7 @@ final class ServerConfigurationStoreTests: XCTestCase {
     }
 
     func testDisallowedPersistedURLFallsBackToDefault() {
+        let defaults = makeDefaults()
         defaults.set("http://localhost:8080", forKey: "fairshare.serverBaseURL")
         let releaseStore = ServerConfigurationStore(userDefaults: defaults, allowInsecureLocalHTTP: false)
         XCTAssertEqual(releaseStore.baseURLString, ServerConfigurationStore.defaultBaseURLString)
