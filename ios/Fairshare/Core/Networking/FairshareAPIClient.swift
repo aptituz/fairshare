@@ -73,7 +73,7 @@ protocol FairshareAPIProviding: Sendable {
 }
 
 actor FairshareAPIClient: FairshareAPIProviding {
-    private static let logger = Logger(subsystem: "com.fairshare.ios", category: "networking")
+    private static let logger = Logger(subsystem: "online.schoenfeld.fairshare", category: "networking")
     private static let noRetryPaths: Set<String> = [
         "/api/auth/login",
         "/api/auth/setup",

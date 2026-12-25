@@ -15,7 +15,7 @@ final class KeychainTokenStore: TokenStoring, Sendable {
     private let account: String
 
     init(
-        service: String = "com.fairshare.ios.auth",
+        service: String = "online.schoenfeld.fairshare.auth",
         account: String = "fairshare.jwt"
     ) {
         self.service = service
