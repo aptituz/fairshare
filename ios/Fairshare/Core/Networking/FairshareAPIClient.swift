@@ -20,6 +20,7 @@ protocol FairshareAPIProviding: Sendable {
 
     // Budget Analytics
     func fetchMonthlySummary(month: YearMonth) async throws -> MonthlySummaryResponse
+    func fetchCostSplit(month: YearMonth) async throws -> MonthlyCostSplitResponse
     func fetchYearlySummary(year: Int) async throws -> YearlySummaryResponse
     func fetchYearlyExpenses(year: Int, personId: Int64?) async throws -> YearlyExpenseSummaryResponse
 
@@ -42,7 +43,6 @@ protocol FairshareAPIProviding: Sendable {
     func deleteSavingsAccount(id: Int64) async throws
 
     // Wealth
-    func fetchWealthSummary(year: Int) async throws -> [SavingsAccountBalanceSummaryResponse]
     func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse]
     func createSavingsAccountBalance(
         accountId: Int64,
@@ -54,7 +54,12 @@ protocol FairshareAPIProviding: Sendable {
     func deleteSavingsAccountBalance(id: Int64) async throws
 
     // Budget Items
-    func fetchBudgetItems(type: BudgetItemType?, month: YearMonth?) async throws -> [BudgetItemResponse]
+    func fetchBudgetItems(
+        type: BudgetItemType?,
+        month: YearMonth?,
+        personId: Int64?,
+        shared: Bool?
+    ) async throws -> [BudgetItemResponse]
     func createBudgetItem(_ request: CreateBudgetItemRequest) async throws -> BudgetItemResponse
     func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse
     func deleteBudgetItem(id: Int64) async throws
@@ -94,11 +99,17 @@ actor FairshareAPIClient: FairshareAPIProviding {
         "/api/auth/logout",
     ]
 
+    private struct CachedGETResponse {
+        let etag: String
+        let data: Data
+    }
+
     private let transport: HTTPTransport
     private let tokenStore: TokenStoring
     private let refreshCookieStore: RefreshCookieStoring
     private var currentBaseURL: URL
     private var ongoingRefreshTask: Task<Bool, Never>?
+    private var etagCache: [String: CachedGETResponse] = [:]
 
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
@@ -124,6 +135,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
             transport.clearCookies(for: currentBaseURL)
             refreshCookieStore.clearCookie()
             tokenStore.clearToken()
+            etagCache.removeAll()
             currentBaseURL = url
         }
     }
@@ -218,6 +230,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
             tokenStore.clearToken()
             refreshCookieStore.clearCookie()
             transport.clearCookies(for: currentBaseURL)
+            etagCache.removeAll()
         }
         do {
             try await requestEmpty(path: "/api/auth/logout", method: "POST", allowRefreshRetry: false)
@@ -245,6 +258,14 @@ actor FairshareAPIClient: FairshareAPIProviding {
     func fetchMonthlySummary(month: YearMonth) async throws -> MonthlySummaryResponse {
         try await requestJSON(
             path: "/api/budget/monthly-summary",
+            method: "GET",
+            queryItems: [URLQueryItem(name: "month", value: month.apiString)]
+        )
+    }
+
+    func fetchCostSplit(month: YearMonth) async throws -> MonthlyCostSplitResponse {
+        try await requestJSON(
+            path: "/api/budget/cost-split",
             method: "GET",
             queryItems: [URLQueryItem(name: "month", value: month.apiString)]
         )
@@ -333,14 +354,6 @@ actor FairshareAPIClient: FairshareAPIProviding {
 
     // MARK: - Wealth
 
-    func fetchWealthSummary(year: Int) async throws -> [SavingsAccountBalanceSummaryResponse] {
-        try await requestJSON(
-            path: "/api/wealth/summary",
-            method: "GET",
-            queryItems: [URLQueryItem(name: "year", value: String(year))]
-        )
-    }
-
     func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse] {
         try await requestJSON(
             path: "/api/wealth/balances/monthly",
@@ -376,13 +389,23 @@ actor FairshareAPIClient: FairshareAPIProviding {
 
     // MARK: - Budget Items
 
-    func fetchBudgetItems(type: BudgetItemType?, month: YearMonth?) async throws -> [BudgetItemResponse] {
+    func fetchBudgetItems(
+        type: BudgetItemType?,
+        month: YearMonth?,
+        personId: Int64? = nil,
+        shared: Bool? = nil
+    ) async throws -> [BudgetItemResponse] {
         var items: [URLQueryItem] = []
         if let type {
             items.append(URLQueryItem(name: "type", value: type.rawValue))
         }
         if let month {
             items.append(URLQueryItem(name: "month", value: month.apiString))
+        }
+        if let shared, shared {
+            items.append(URLQueryItem(name: "shared", value: "true"))
+        } else if let personId {
+            items.append(URLQueryItem(name: "personId", value: String(personId)))
         }
         return try await requestJSON(
             path: "/api/budget-items",
@@ -581,8 +604,36 @@ actor FairshareAPIClient: FairshareAPIProviding {
         var allowRefreshRetry: Bool = true
     }
 
+    private func isCacheableGET(_ spec: RequestSpec) -> Bool {
+        spec.method == "GET"
+            && !spec.skipAuth
+            && !spec.path.hasPrefix("/api/auth/")
+            && spec.path != "/api/data/export"
+    }
+
+    private func updateETagCache(
+        for spec: RequestSpec,
+        cacheKey: String,
+        response: HTTPURLResponse,
+        data: Data
+    ) {
+        if isCacheableGET(spec) {
+            if let etag = response.value(forHTTPHeaderField: "ETag"), !etag.isEmpty {
+                etagCache[cacheKey] = CachedGETResponse(etag: etag, data: data)
+            }
+        } else if spec.method != "GET" {
+            etagCache.removeAll()
+        }
+    }
+
     private func sendRequest(_ spec: RequestSpec) async throws -> Data {
-        let (request, url) = try buildRequest(for: spec)
+        let (baseRequest, url) = try buildRequest(for: spec)
+        var request = baseRequest
+        let cacheKey = url.absoluteString
+        let cachedEntry = isCacheableGET(spec) ? etagCache[cacheKey] : nil
+        if let cachedEntry {
+            request.setValue(cachedEntry.etag, forHTTPHeaderField: "If-None-Match")
+        }
 
         let data: Data
         let response: HTTPURLResponse
@@ -598,6 +649,10 @@ actor FairshareAPIClient: FairshareAPIProviding {
             Self.handleRefreshCookie(from: response, url: url, store: refreshCookieStore)
         }
 
+        if response.statusCode == 304, let cachedEntry {
+            return cachedEntry.data
+        }
+
         if !(200...299).contains(response.statusCode) {
             Self.logFailure(
                 method: spec.method,
@@ -609,13 +664,12 @@ actor FairshareAPIClient: FairshareAPIProviding {
 
         if response.statusCode == 401,
             spec.allowRefreshRetry,
-            !Self.noRetryPaths.contains(spec.path)
+            !Self.noRetryPaths.contains(spec.path),
+            await refreshAccessToken()
         {
-            if await refreshAccessToken() {
-                var retrySpec = spec
-                retrySpec.allowRefreshRetry = false
-                return try await sendRequest(retrySpec)
-            }
+            var retrySpec = spec
+            retrySpec.allowRefreshRetry = false
+            return try await sendRequest(retrySpec)
         }
 
         guard (200...299).contains(response.statusCode) else {
@@ -628,6 +682,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
             )
         }
 
+        updateETagCache(for: spec, cacheKey: cacheKey, response: response, data: data)
         return data
     }
 

@@ -37,19 +37,6 @@ struct YearlyExpenseSummaryResponse: Codable, Equatable, Sendable {
     let months: [MonthlyExpenseTotalResponse]
 }
 
-struct SavingsAccountBalanceSummaryResponse: Codable, Equatable, Identifiable, Sendable {
-    let month: String
-    let totalBalance: Decimal
-    let expectedBalance: Decimal
-    let expectedMonthlySavings: Decimal
-
-    var id: String { month }
-
-    var yearMonth: YearMonth? {
-        YearMonth(apiString: month)
-    }
-}
-
 struct SavingsAccountBalanceResponse: Codable, Equatable, Identifiable, Sendable {
     let id: Int64?
     let savingsAccountId: Int64
@@ -67,6 +54,7 @@ struct SavingsAccountBalanceResponse: Codable, Equatable, Identifiable, Sendable
 struct SavingsAccountBalanceMonthResponse: Codable, Equatable, Identifiable, Sendable {
     let month: String
     let totalBalance: Decimal
+    let expectedBalance: Decimal
     let expectedMonthlySavings: Decimal
     let actualMonthlySavings: Decimal?
     let balances: [SavingsAccountBalanceResponse]

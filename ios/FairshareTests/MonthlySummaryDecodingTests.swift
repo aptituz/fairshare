@@ -9,42 +9,71 @@ final class MonthlySummaryDecodingTests: XCTestCase {
         let json = """
             {
               "totalHouseholdIncome": 6200.00,
-              "totalHouseholdIncomeRecurring": 6000.00,
               "totalHouseholdExpenditure": 3400.50,
-              "totalHouseholdDueExpenses": 3100.00,
               "householdBudgetBalance": 2799.50,
-              "sharedHouseholdBudgetBalanceWithoutOneTimeIncome": 2599.50,
-              "expensesByCategory": [
-                { "categoryId": 10, "categoryName": "Wohnen", "monthlyAmount": 1500.00 }
-              ],
-              "incomeByCategory": [
-                { "categoryId": 1, "categoryName": "Gehalt", "monthlyAmount": 6000.00 }
-              ],
-              "incomeByBudgetItem": [
+              "incomeGroups": [
                 {
-                  "budgetItemId": 100,
-                  "budgetItemName": "Gehalt Alex",
-                  "monthlyAmount": 3500.00,
                   "personId": 1,
                   "personName": "Alex",
-                  "categoryId": 1,
-                  "categoryName": "Gehalt",
-                  "frequency": "MONTHLY",
-                  "due": true
+                  "total": 3500.00,
+                  "items": [
+                    {
+                      "budgetItemId": 100,
+                      "name": "Gehalt Alex",
+                      "monthlyAmount": 3500.00,
+                      "frequency": "MONTHLY"
+                    }
+                  ]
                 }
               ],
-              "incomeByPerson": [
-                { "personId": 1, "personName": "Alex", "monthlyAmount": 3500.00 }
-              ],
-              "expensesByPerson": [
-                { "personId": 1, "personName": "Alex", "monthlyAmount": 400.00 }
-              ],
-              "expensesByBudgetItem": [],
-              "sharedHouseholdIncomeTotal": 0.00,
+              "expenseGroups": [
+                {
+                  "personName": "Gemeinsam",
+                  "total": 1500.00,
+                  "categories": [
+                    {
+                      "categoryId": 10,
+                      "categoryName": "Wohnen",
+                      "rank": 1,
+                      "total": 1500.00,
+                      "hasOneTimeOrDue": true,
+                      "oneTimeDelta": 500.00,
+                      "items": [
+                        {
+                          "budgetItemId": 200,
+                          "name": "Versicherung (faellig)",
+                          "monthlyAmount": 500.00,
+                          "frequency": "YEARLY",
+                          "due": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """
+
+        let data = try XCTUnwrap(json.data(using: .utf8))
+        let summary = try JSONDecoder().decode(MonthlySummaryResponse.self, from: data)
+
+        XCTAssertEqual(summary.totalHouseholdIncome, Decimal(string: "6200.00"))
+        XCTAssertEqual(summary.householdBudgetBalance, Decimal(string: "2799.50"))
+        XCTAssertEqual(summary.incomeGroups.first?.personName, "Alex")
+        XCTAssertEqual(summary.expenseGroups.first?.categories.first?.items.first?.isDue, true)
+    }
+
+    func testDecodesBackendMonthlyCostSplitResponse() throws {
+        let json = """
+            {
+              "totalHouseholdIncome": 6200.00,
+              "totalHouseholdIncomeRecurring": 6000.00,
+              "totalHouseholdExpenditure": 3400.50,
               "sharedHouseholdExpenditureTotal": 2500.50,
               "sharedHouseholdDueExpensesTotal": 2200.00,
               "personalHouseholdDueExpensesTotal": 900.00,
               "sharedHouseholdReserveShare": 300.50,
+              "sharedHouseholdBudgetBalanceWithoutOneTimeIncome": 2599.50,
               "budgetPerPerson": 1299.75,
               "costSplit": [
                 {
@@ -72,13 +101,11 @@ final class MonthlySummaryDecodingTests: XCTestCase {
             """
 
         let data = try XCTUnwrap(json.data(using: .utf8))
-        let summary = try JSONDecoder().decode(MonthlySummaryResponse.self, from: data)
+        let split = try JSONDecoder().decode(MonthlyCostSplitResponse.self, from: data)
 
-        XCTAssertEqual(summary.totalHouseholdIncome, Decimal(string: "6200.00"))
-        XCTAssertEqual(summary.budgetPerPerson, Decimal(string: "1299.75"))
-        XCTAssertEqual(summary.costSplit.count, 2)
-        XCTAssertEqual(summary.costSplit[0].name, "Alex")
-        XCTAssertEqual(summary.costSplit[0].personalContribution, Decimal(string: "2200.25"))
-        XCTAssertEqual(summary.incomeByBudgetItem.first?.isDue, true)
+        XCTAssertEqual(split.budgetPerPerson, Decimal(string: "1299.75"))
+        XCTAssertEqual(split.costSplit.count, 2)
+        XCTAssertEqual(split.costSplit[0].name, "Alex")
+        XCTAssertEqual(split.costSplit[0].personalContribution, Decimal(string: "2200.25"))
     }
 }

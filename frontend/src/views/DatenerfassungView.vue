@@ -21,7 +21,7 @@ SPDX-License-Identifier: GPL-3.0-only
         :type="currentDatenerfassungView.type"
         :categories="currentDatenerfassungView.type === 'INCOME' ? incomeCategoryOptions : expenseCategoryOptions"
         :persons="persons"
-        :budgetItems="filteredBudgetItems(currentDatenerfassungView.type, currentDatenerfassungView.personId)"
+        :budgetItems="budgetItems"
         :summaryMonth="summaryMonth"
         :fetchExpenseYearlySummary="fetchExpenseYearlySummary"
         :fetchBudgetItemDueDates="fetchBudgetItemDueDates"
@@ -48,7 +48,7 @@ SPDX-License-Identifier: GPL-3.0-only
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import BudgetItemPanel from "../components/BudgetItemPanel.vue";
 
 const props = defineProps({
@@ -56,6 +56,7 @@ const props = defineProps({
   persons: { type: Array, required: true },
   budgetItems: { type: Array, required: true },
   summaryMonth: { type: String, required: true },
+  fetchBudgetItems: { type: Function, required: true },
   fetchExpenseYearlySummary: { type: Function, required: true },
   fetchBudgetItemDueDates: { type: Function, required: true },
   budgetItemSaving: { type: Boolean, required: true },
@@ -75,29 +76,6 @@ const props = defineProps({
   createCategoryCorrection: { type: Function, required: true },
   createCategory: { type: Function, required: true }
 });
-
-const filteredBudgetItems = (type, personId) => {
-  const monthStart = new Date(`${props.summaryMonth}-01T00:00:00`);
-  const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0, 23, 59, 59);
-
-  return props.budgetItems.filter((item) => {
-    if (item.type !== type) {
-      return false;
-    }
-    const startDate = item.startDate ? new Date(`${item.startDate}T00:00:00`) : null;
-    const endDate = item.endDate ? new Date(`${item.endDate}T23:59:59`) : null;
-    if (startDate && startDate > monthEnd) {
-      return false;
-    }
-    if (endDate && endDate < monthStart) {
-      return false;
-    }
-    if (personId == null) {
-      return !item.person;
-    }
-    return item.person?.id === personId;
-  });
-};
 
 const currentDatenerfassungView = computed(() => {
   const key = props.currentSubView || "income/shared";
@@ -130,4 +108,16 @@ const currentDatenerfassungView = computed(() => {
     personId
   };
 });
+
+watch(
+  [() => currentDatenerfassungView.value.type, () => currentDatenerfassungView.value.personId, () => props.summaryMonth],
+  ([type, personId]) => {
+    props.fetchBudgetItems({
+      type,
+      personId,
+      shared: personId == null
+    });
+  },
+  { immediate: true }
+);
 </script>

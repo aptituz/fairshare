@@ -15,7 +15,7 @@ struct UpdateCategoryRequest: Codable, Equatable, Sendable {
 struct SavingsAccountResponse: Codable, Equatable, Identifiable, Sendable {
     let id: Int64?
     let name: String
-    let owner: PersonResponse?
+    let ownerId: Int64?
     let startDate: String?
     let endDate: String?
 

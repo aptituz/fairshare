@@ -8,20 +8,8 @@ package com.fairshare.mapper
 import com.fairshare.dto.BudgetItemDueDatesResponse
 import com.fairshare.model.BudgetItem
 
-fun BudgetItem.toDueDatesResponse(
-    dueDate: String,
-    dueDates: List<String>,
-): BudgetItemDueDatesResponse =
+fun BudgetItem.toDueDatesResponse(dueDates: List<String>): BudgetItemDueDatesResponse =
     BudgetItemDueDatesResponse(
         budgetItemId = id ?: 0,
-        name = name,
-        amount = amount,
-        type = type,
-        frequency = frequency,
-        dueDate = dueDate,
-        startDate = startDate,
-        endDate = endDate,
-        category = category?.toResponse(),
-        person = person?.toResponse(),
         dueDates = dueDates,
     )

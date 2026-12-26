@@ -26,6 +26,6 @@ data class BudgetItemResponse(
     val nextDueMonth: String? = null,
     val previousBudgetItemId: Long?,
     val rootBudgetItemId: Long?,
-    val category: CategoryResponse?,
-    val person: PersonResponse?,
+    val categoryId: Long?,
+    val personId: Long?,
 )

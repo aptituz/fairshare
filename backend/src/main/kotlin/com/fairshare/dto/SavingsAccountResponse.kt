@@ -8,7 +8,7 @@ package com.fairshare.dto
 data class SavingsAccountResponse(
     val id: Long?,
     val name: String,
-    val owner: PersonResponse?,
+    val ownerId: Long?,
     val startDate: java.time.LocalDate?,
     val endDate: java.time.LocalDate?,
 )

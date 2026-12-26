@@ -52,7 +52,7 @@ struct SavingsAccountsView: View {
                                         .font(.body.weight(.medium))
                                         .foregroundStyle(.primary)
                                     Spacer()
-                                    Text(account.owner?.name ?? "Gemeinsam")
+                                    Text(store.personName(for: account.ownerId))
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
@@ -96,7 +96,7 @@ struct SavingsAccountsView: View {
             }
         }
         .refreshable {
-            await store.loadAll()
+            await store.loadReferenceData()
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -166,7 +166,7 @@ private struct SavingsAccountFormSheet: View {
         let existingEnd = ISODateHelper.date(from: editingAccount?.endDate)
 
         _name = State(initialValue: editingAccount?.name ?? "")
-        _ownerId = State(initialValue: editingAccount?.owner?.id)
+        _ownerId = State(initialValue: editingAccount?.ownerId)
         _startDate = State(initialValue: defaultStart)
         _hasEndDate = State(initialValue: existingEnd != nil)
         _endDate = State(initialValue: existingEnd ?? defaultStart)

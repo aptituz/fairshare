@@ -36,9 +36,7 @@ SPDX-License-Identifier: GPL-3.0-only
     <OverviewView
       v-if="currentView === 'overview'"
       :summary="summary"
-      :categories="categories"
       :formatCurrency="formatCurrency"
-      :categoryRank="categoryRank"
     />
 
     <JahresuebersichtView
@@ -46,14 +44,12 @@ SPDX-License-Identifier: GPL-3.0-only
       :summaryMonth="summaryMonth"
       :fetchYearlySummary="fetchYearlySummary"
       :fetchMonthlySummaryForMonth="fetchMonthlySummaryForMonth"
-      :categories="categories"
       :formatCurrency="formatCurrency"
-      :categoryRank="categoryRank"
     />
 
     <KostenverteilungView
       v-else-if="currentView === 'kostenverteilung'"
-      :summary="summary"
+      :summary="costSplit"
       :formatCurrency="formatCurrency"
     />
 
@@ -61,7 +57,6 @@ SPDX-License-Identifier: GPL-3.0-only
       v-else-if="currentView === 'vermoegen'"
       :savingsAccounts="savingsAccounts"
       :summaryMonth="summaryMonth"
-      :fetchWealthSummary="fetchWealthSummary"
       :fetchWealthBalances="fetchWealthBalances"
       :createSavingsAccountBalance="createSavingsAccountBalance"
       :deleteSavingsAccountBalance="deleteSavingsAccountBalance"
@@ -75,6 +70,7 @@ SPDX-License-Identifier: GPL-3.0-only
       :persons="persons"
       :budgetItems="budgetItems"
       :summaryMonth="summaryMonth"
+      :fetchBudgetItems="fetchBudgetItems"
       :fetchExpenseYearlySummary="fetchExpenseYearlySummary"
       :fetchBudgetItemDueDates="fetchBudgetItemDueDates"
       :budgetItemSaving="budgetItemSaving"
@@ -135,11 +131,11 @@ import { useAuth } from "./composables/useAuth";
 import { useBudgetData } from "./composables/useBudgetData";
 
 const {
-  categories,
   persons,
   savingsAccounts,
   budgetItems,
   summary,
+  costSplit,
   summaryMonth,
   error,
   categorySaving,
@@ -147,7 +143,11 @@ const {
   budgetItemSaving,
   incomeCategoryOptions,
   expenseCategoryOptions,
-  refreshAll,
+  fetchMasterData,
+  fetchSummary,
+  fetchCostSplit,
+  fetchBudgetItems,
+  refreshViewData,
   createCategory,
   updateCategory,
   deleteCategory,
@@ -158,7 +158,6 @@ const {
   deleteSavingsAccount,
   exportData,
   importData,
-  fetchWealthSummary,
   fetchWealthBalances,
   createSavingsAccountBalance,
   deleteSavingsAccountBalance,
@@ -178,7 +177,6 @@ const {
   deleteBudgetItemSuspension,
   createCategoryCorrection,
   categoryPathLabel,
-  categoryRank,
   setSummaryMonth,
   setPersonPassword
 } = useBudgetData();
@@ -270,9 +268,20 @@ const formatCurrency = (value) => {
   return currencyFormatter.format(numeric);
 };
 
+const ensureActiveViewLoaded = async (view) => {
+  if (!isAuthenticated.value) {
+    return;
+  }
+  if (view === "overview" && !summary.value) {
+    await fetchSummary();
+  } else if (view === "kostenverteilung" && !costSplit.value) {
+    await fetchCostSplit();
+  }
+};
+
 const handleMonthChange = async (value) => {
   setSummaryMonth(value);
-  await refreshAll();
+  await refreshViewData(currentView.value);
 };
 
 const handleNavigate = ({ view, subView }) => {
@@ -317,7 +326,8 @@ const refreshIfAuthenticated = async () => {
     }
     currentUsername.value = me.username;
     currentName.value = me.name;
-    await refreshAll();
+    await fetchMasterData();
+    await ensureActiveViewLoaded(currentView.value);
   }
 };
 
@@ -344,6 +354,10 @@ onMounted(async () => {
     return;
   }
   await refreshIfAuthenticated();
+});
+
+watch(currentView, (view) => {
+  ensureActiveViewLoaded(view);
 });
 
 watch(isAuthenticated, (value) => {

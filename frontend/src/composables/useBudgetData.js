@@ -30,10 +30,12 @@ export const useBudgetData = () => {
   const savingsAccounts = ref([]);
   const budgetItems = ref([]);
   const summary = ref(null);
+  const costSplit = ref(null);
   const error = ref("");
   const categorySaving = ref(false);
   const personSaving = ref(false);
   const budgetItemSaving = ref(false);
+  const activeBudgetItemFilter = ref(null);
   const initialMonth = typeof window !== "undefined"
     ? window.localStorage.getItem(STORAGE_KEY) || currentMonth()
     : currentMonth();
@@ -47,6 +49,11 @@ export const useBudgetData = () => {
     flattenCategories(categories.value.filter((category) => category.type === "EXPENSE"))
   );
 
+  const invalidateMonthlyCaches = () => {
+    summary.value = null;
+    costSplit.value = null;
+  };
+
   const fetchCategories = async () => {
     categories.value = await request("/api/categories");
   };
@@ -59,15 +66,16 @@ export const useBudgetData = () => {
     savingsAccounts.value = await request("/api/savings-accounts");
   };
 
-  const fetchWealthSummary = async (year) => {
-    if (!year) {
-      return [];
-    }
+  const fetchMasterData = async () => {
+    error.value = "";
     try {
-      return await request(`/api/wealth/summary?year=${year}`);
+      await Promise.all([
+        fetchCategories(),
+        fetchPersons(),
+        fetchSavingsAccounts()
+      ]);
     } catch (err) {
-      error.value = err?.message || "Vermoegensdaten konnten nicht geladen werden.";
-      return [];
+      error.value = err?.message || "Stammdaten konnten nicht geladen werden.";
     }
   };
 
@@ -108,18 +116,6 @@ export const useBudgetData = () => {
     }
   };
 
-  const fetchDueDatesForYear = async (year) => {
-    if (!year) {
-      return [];
-    }
-    try {
-      return await request(`/api/budget-items/due-dates?year=${year}`);
-    } catch (err) {
-      error.value = err?.message || "Faelligkeiten konnten nicht geladen werden.";
-      return [];
-    }
-  };
-
   const fetchBudgetItemDueDates = async (id, year) => {
     if (!id || !year) {
       return null;
@@ -136,7 +132,6 @@ export const useBudgetData = () => {
     error.value = "";
     try {
       await request(`/api/wealth/balances/${id}`, { method: "DELETE" });
-      await refreshAll();
       return true;
     } catch (err) {
       error.value = err?.message || "Kontostand konnte nicht geloescht werden.";
@@ -162,7 +157,9 @@ export const useBudgetData = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      await refreshAll();
+      invalidateMonthlyCaches();
+      budgetItems.value = [];
+      await fetchMasterData();
       return true;
     } catch (err) {
       error.value = err?.message || "Import fehlgeschlagen.";
@@ -170,14 +167,47 @@ export const useBudgetData = () => {
     }
   };
 
-  const fetchBudgetItems = async () => {
-    const query = summaryMonth.value ? `?month=${summaryMonth.value}` : "";
-    budgetItems.value = await request(`/api/budget-items${query}`);
+  const fetchBudgetItems = async (filters = activeBudgetItemFilter.value) => {
+    activeBudgetItemFilter.value = filters ? { ...filters } : null;
+    const params = new URLSearchParams();
+    if (summaryMonth.value) {
+      params.set("month", summaryMonth.value);
+    }
+    if (filters?.type) {
+      params.set("type", filters.type);
+    }
+    if (filters?.shared) {
+      params.set("shared", "true");
+    } else if (filters?.personId != null) {
+      params.set("personId", String(filters.personId));
+    }
+    const query = params.toString() ? `?${params.toString()}` : "";
+    error.value = "";
+    try {
+      budgetItems.value = await request(`/api/budget-items${query}`);
+    } catch (err) {
+      error.value = err?.message || "Budget-Posten konnten nicht geladen werden.";
+    }
   };
 
   const fetchSummary = async () => {
-    const query = summaryMonth.value ? `?month=${summaryMonth.value}` : "";
-    summary.value = await request(`/api/budget/monthly-summary${query}`);
+    error.value = "";
+    try {
+      const query = summaryMonth.value ? `?month=${summaryMonth.value}` : "";
+      summary.value = await request(`/api/budget/monthly-summary${query}`);
+    } catch (err) {
+      error.value = err?.message || "Monatsuebersicht konnte nicht geladen werden.";
+    }
+  };
+
+  const fetchCostSplit = async () => {
+    error.value = "";
+    try {
+      const query = summaryMonth.value ? `?month=${summaryMonth.value}` : "";
+      costSplit.value = await request(`/api/budget/cost-split${query}`);
+    } catch (err) {
+      error.value = err?.message || "Kostenverteilung konnte nicht geladen werden.";
+    }
   };
 
   const fetchMonthlySummaryForMonth = async (month) => {
@@ -191,18 +221,19 @@ export const useBudgetData = () => {
     }
   };
 
-  const refreshAll = async () => {
-    error.value = "";
-    try {
-      await Promise.all([
-        fetchCategories(),
-        fetchPersons(),
-        fetchSavingsAccounts(),
-        fetchBudgetItems(),
-        fetchSummary()
-      ]);
-    } catch (err) {
-      error.value = err?.message || "Daten konnten nicht geladen werden.";
+  const refreshViewData = async (view) => {
+    invalidateMonthlyCaches();
+    if (view === "overview") {
+      await fetchSummary();
+    } else if (view === "kostenverteilung") {
+      await fetchCostSplit();
+    }
+  };
+
+  const refreshAfterBudgetItemChange = async () => {
+    invalidateMonthlyCaches();
+    if (activeBudgetItemFilter.value) {
+      await fetchBudgetItems(activeBudgetItemFilter.value);
     }
   };
 
@@ -226,7 +257,12 @@ export const useBudgetData = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: trimmedName, type })
       });
-      await refreshAll();
+      if (created) {
+        categories.value = [...categories.value, created];
+      } else {
+        await fetchCategories();
+      }
+      invalidateMonthlyCaches();
       return created || null;
     } catch (err) {
       error.value = err?.message || "Kategorie konnte nicht gespeichert werden.";
@@ -243,12 +279,19 @@ export const useBudgetData = () => {
     }
     error.value = "";
     try {
-      await request(`/api/categories/${id}`, {
+      const updated = await request(`/api/categories/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim() })
       });
-      await refreshAll();
+      if (updated) {
+        categories.value = categories.value.map((category) =>
+          category.id === id ? updated : category
+        );
+      } else {
+        await fetchCategories();
+      }
+      invalidateMonthlyCaches();
       return true;
     } catch (err) {
       error.value = err?.message || "Kategorie konnte nicht aktualisiert werden.";
@@ -260,7 +303,8 @@ export const useBudgetData = () => {
     error.value = "";
     try {
       await request(`/api/categories/${id}`, { method: "DELETE" });
-      await refreshAll();
+      categories.value = categories.value.filter((category) => category.id !== id);
+      invalidateMonthlyCaches();
     } catch (err) {
       error.value = err?.message || "Kategorie konnte nicht geloescht werden.";
     }
@@ -273,12 +317,17 @@ export const useBudgetData = () => {
     personSaving.value = true;
     error.value = "";
     try {
-      await request("/api/persons", {
+      const created = await request("/api/persons", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim() })
       });
-      await refreshAll();
+      if (created) {
+        persons.value = [...persons.value, created];
+      } else {
+        await fetchPersons();
+      }
+      invalidateMonthlyCaches();
       return true;
     } catch (err) {
       error.value = err?.message || "Person konnte nicht gespeichert werden.";
@@ -299,12 +348,19 @@ export const useBudgetData = () => {
     }
     error.value = "";
     try {
-      await request(`/api/persons/${id}`, {
+      const updated = await request(`/api/persons/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim(), username: String(username).trim() })
       });
-      await refreshAll();
+      if (updated) {
+        persons.value = persons.value.map((person) =>
+          person.id === id ? updated : person
+        );
+      } else {
+        await fetchPersons();
+      }
+      invalidateMonthlyCaches();
       return true;
     } catch (err) {
       error.value = err?.message || "Person konnte nicht aktualisiert werden.";
@@ -326,7 +382,9 @@ export const useBudgetData = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ newPassword: trimmedPassword })
       });
-      await fetchPersons();
+      persons.value = persons.value.map((person) =>
+        person.id === id ? { ...person, hasPassword: true } : person
+      );
       return true;
     } catch (err) {
       error.value = err?.message || "Passwort konnte nicht gesetzt werden.";
@@ -347,7 +405,7 @@ export const useBudgetData = () => {
     }
     error.value = "";
     try {
-      await request("/api/savings-accounts", {
+      const created = await request("/api/savings-accounts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -357,7 +415,11 @@ export const useBudgetData = () => {
           endDate: endDate || null
         })
       });
-      await refreshAll();
+      if (created) {
+        savingsAccounts.value = [...savingsAccounts.value, created];
+      } else {
+        await fetchSavingsAccounts();
+      }
       return true;
     } catch (err) {
       error.value = err?.message || "Spar-Konto konnte nicht gespeichert werden.";
@@ -376,7 +438,7 @@ export const useBudgetData = () => {
     }
     error.value = "";
     try {
-      await request(`/api/savings-accounts/${id}`, {
+      const updated = await request(`/api/savings-accounts/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -386,7 +448,13 @@ export const useBudgetData = () => {
           endDate: endDate || null
         })
       });
-      await refreshAll();
+      if (updated) {
+        savingsAccounts.value = savingsAccounts.value.map((account) =>
+          account.id === id ? updated : account
+        );
+      } else {
+        await fetchSavingsAccounts();
+      }
       return true;
     } catch (err) {
       error.value = err?.message || "Spar-Konto konnte nicht aktualisiert werden.";
@@ -398,7 +466,7 @@ export const useBudgetData = () => {
     error.value = "";
     try {
       await request(`/api/savings-accounts/${id}`, { method: "DELETE" });
-      await refreshAll();
+      savingsAccounts.value = savingsAccounts.value.filter((account) => account.id !== id);
     } catch (err) {
       error.value = err?.message || "Spar-Konto konnte nicht geloescht werden.";
     }
@@ -428,7 +496,6 @@ export const useBudgetData = () => {
           balanceAmount: numericAmount
         })
       });
-      await refreshAll();
       return true;
     } catch (err) {
       error.value = err?.message || "Kontostand konnte nicht gespeichert werden.";
@@ -465,7 +532,6 @@ export const useBudgetData = () => {
           balances: payload
         })
       });
-      await refreshAll();
       return true;
     } catch (err) {
       error.value = err?.message || "Kontostaende konnten nicht gespeichert werden.";
@@ -513,7 +579,11 @@ export const useBudgetData = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: rawValue, type })
     });
-    await fetchCategories();
+    if (created) {
+      categories.value = [...categories.value, created];
+    } else {
+      await fetchCategories();
+    }
     return created?.id ?? null;
   };
 
@@ -563,7 +633,7 @@ export const useBudgetData = () => {
           dueDate: dueDate || null
         })
       });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Transaktion konnte nicht gespeichert werden.";
@@ -625,7 +695,7 @@ export const useBudgetData = () => {
           dueDate: dueDate || null
         })
       });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Transaktion konnte nicht aktualisiert werden.";
@@ -650,7 +720,7 @@ export const useBudgetData = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month, amount: numericAmount })
       });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Monatswert konnte nicht aktualisiert werden.";
@@ -679,7 +749,7 @@ export const useBudgetData = () => {
           endMonth: endMonth || null
         })
       });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Wert konnte nicht angepasst werden.";
@@ -702,7 +772,7 @@ export const useBudgetData = () => {
           endMonth: endMonth || null
         })
       });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Budget-Posten konnte nicht ausgesetzt werden.";
@@ -722,7 +792,7 @@ export const useBudgetData = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ startMonth })
       });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Budget-Posten konnte nicht fortgesetzt werden.";
@@ -751,7 +821,7 @@ export const useBudgetData = () => {
     error.value = "";
     try {
       await request(`/api/budget-items/suspensions/${id}`, { method: "DELETE" });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Aussetzung konnte nicht geloescht werden.";
@@ -763,7 +833,7 @@ export const useBudgetData = () => {
     error.value = "";
     try {
       await request(`/api/budget-items/${id}`, { method: "DELETE" });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
     } catch (err) {
       error.value = err?.message || "Transaktion konnte nicht geloescht werden.";
     }
@@ -795,7 +865,7 @@ export const useBudgetData = () => {
           actualAmount: numericAmount
         })
       });
-      await refreshAll();
+      await refreshAfterBudgetItemChange();
       return true;
     } catch (err) {
       error.value = err?.message || "Korrektur konnte nicht gespeichert werden.";
@@ -811,24 +881,13 @@ export const useBudgetData = () => {
     return match?.name || "Keine Kategorie";
   };
 
-  const categoryRank = (categoryId, fallbackName) => {
-    if (!categoryId) {
-      return Number.MAX_SAFE_INTEGER;
-    }
-    const match = categories.value.find((category) => category.id === categoryId);
-    if (match) {
-      return match.rank ?? Number.MAX_SAFE_INTEGER;
-    }
-    const fallbackMatch = categories.value.find((category) => category.name === fallbackName);
-    return fallbackMatch?.rank ?? Number.MAX_SAFE_INTEGER;
-  };
-
   return {
     categories,
     persons,
     savingsAccounts,
     budgetItems,
     summary,
+    costSplit,
     summaryMonth,
     error,
     categorySaving,
@@ -837,27 +896,28 @@ export const useBudgetData = () => {
     categoryOptions,
     incomeCategoryOptions,
     expenseCategoryOptions,
-    refreshAll,
+    fetchMasterData,
+    fetchSummary,
+    fetchCostSplit,
+    fetchBudgetItems,
+    refreshViewData,
     setSummaryMonth,
     createCategory,
     updateCategory,
     deleteCategory,
     createPerson,
     updatePerson,
-    setPersonPassword,
     createSavingsAccount,
     updateSavingsAccount,
     deleteSavingsAccount,
-    fetchWealthSummary,
+    exportData,
+    importData,
     fetchWealthBalances,
     createSavingsAccountBalance,
     deleteSavingsAccountBalance,
-    exportData,
-    importData,
     createSavingsAccountBalancesBulk,
     fetchYearlySummary,
     fetchExpenseYearlySummary,
-    fetchDueDatesForYear,
     fetchBudgetItemDueDates,
     fetchMonthlySummaryForMonth,
     createBudgetItem,
@@ -871,6 +931,6 @@ export const useBudgetData = () => {
     deleteBudgetItemSuspension,
     createCategoryCorrection,
     categoryPathLabel,
-    categoryRank
+    setPersonPassword
   };
 };

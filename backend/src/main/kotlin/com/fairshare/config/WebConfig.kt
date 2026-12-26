@@ -6,7 +6,11 @@
 package com.fairshare.config
 
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.boot.web.servlet.FilterRegistrationBean
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.Ordered
+import org.springframework.web.filter.ShallowEtagHeaderFilter
 import org.springframework.web.servlet.config.annotation.CorsRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
@@ -26,7 +30,26 @@ class WebConfig(
             .allowedOrigins(*allowedOrigins.toTypedArray())
             .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .allowedHeaders("*")
-            .exposedHeaders("X-Request-ID")
+            .exposedHeaders("X-Request-ID", "ETag")
             .allowCredentials(true)
     }
+
+    @Bean
+    fun shallowEtagHeaderFilter(): FilterRegistrationBean<ShallowEtagHeaderFilter> =
+        FilterRegistrationBean(ShallowEtagHeaderFilter()).apply {
+            addUrlPatterns(
+                "/api/categories/*",
+                "/api/categories",
+                "/api/persons/*",
+                "/api/persons",
+                "/api/savings-accounts/*",
+                "/api/savings-accounts",
+                "/api/budget/*",
+                "/api/budget-items/*",
+                "/api/budget-items",
+                "/api/wealth/*",
+            )
+            order = Ordered.LOWEST_PRECEDENCE - 10
+            setName("shallowEtagHeaderFilter")
+        }
 }

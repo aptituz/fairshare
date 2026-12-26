@@ -522,4 +522,48 @@ final class FairshareAPIClientTests: XCTestCase {
             XCTAssertEqual(error as? ImportPayloadValidator.ValidationError, .fileTooLarge(maxMegabytes: 1))
         }
     }
+
+    func testInMemoryETagCacheReusesBodyOn304AndInvalidatesOnMutation() async throws {
+        let baseURL = try defaultBaseURL()
+        let tokenStore = InMemoryTokenStore(token: "jwt")
+        let cookieStore = InMemoryRefreshCookieStore()
+        let transport = MockHTTPTransport { request in
+            let path = request.url?.path ?? ""
+            if request.httpMethod == "POST", path == "/api/categories" {
+                let data = Data(#"{"id":2,"name":"Bonus","type":"INCOME","rank":2}"#.utf8)
+                return (data, try makeTestResponse(for: request, statusCode: 200))
+            }
+            if request.value(forHTTPHeaderField: "If-None-Match") == "\"cat-v1\"" {
+                return (Data(), try makeTestResponse(for: request, statusCode: 304))
+            }
+            let data = Data(#"[{"id":1,"name":"Wohnen","type":"EXPENSE","rank":1}]"#.utf8)
+            let response = try makeTestResponse(
+                for: request,
+                statusCode: 200,
+                headerFields: ["ETag": "\"cat-v1\""]
+            )
+            return (data, response)
+        }
+
+        let client = FairshareAPIClient(
+            baseURL: baseURL,
+            transport: transport,
+            tokenStore: tokenStore,
+            refreshCookieStore: cookieStore
+        )
+
+        let first = try await client.fetchCategories()
+        XCTAssertEqual(first.map(\.name), ["Wohnen"])
+
+        let second = try await client.fetchCategories()
+        XCTAssertEqual(second.map(\.name), ["Wohnen"])
+        XCTAssertEqual(transport.recordedRequests[1].value(forHTTPHeaderField: "If-None-Match"), "\"cat-v1\"")
+
+        _ = try await client.createCategory(CreateCategoryRequest(name: "Bonus", type: .income))
+
+        let afterMutation = try await client.fetchCategories()
+        XCTAssertEqual(afterMutation.map(\.name), ["Wohnen"])
+        XCTAssertNil(transport.recordedRequests[3].value(forHTTPHeaderField: "If-None-Match"))
+        XCTAssertEqual(transport.recordedRequests.count, 4)
+    }
 }

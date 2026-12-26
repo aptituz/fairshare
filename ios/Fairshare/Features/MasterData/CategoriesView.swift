@@ -65,7 +65,7 @@ struct CategoriesView: View {
             }
         }
         .refreshable {
-            await store.loadAll()
+            await store.loadReferenceData()
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {

@@ -9,7 +9,6 @@ import com.fairshare.dto.CreateSavingsAccountBalanceRequest
 import com.fairshare.dto.CreateSavingsAccountBalancesRequest
 import com.fairshare.dto.SavingsAccountBalanceMonthResponse
 import com.fairshare.dto.SavingsAccountBalanceResponse
-import com.fairshare.dto.SavingsAccountBalanceSummaryResponse
 import com.fairshare.exception.BadRequestException
 import com.fairshare.service.SavingsAccountBalanceService
 import io.swagger.v3.oas.annotations.Operation
@@ -26,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.time.Year
-import java.time.YearMonth
 
 @RestController
 @RequestMapping("/api/wealth")
@@ -47,24 +45,8 @@ class WealthController(
         @RequestBody request: CreateSavingsAccountBalancesRequest,
     ): List<SavingsAccountBalanceResponse> = savingsAccountBalanceService.createBulk(request)
 
-    @GetMapping("/summary")
-    @Operation(summary = "Get total savings balance per month for a year")
-    fun summary(
-        @Parameter(description = "Year (YYYY)")
-        @RequestParam year: String,
-    ): List<SavingsAccountBalanceSummaryResponse> {
-        val parsedYear = parseYear(year)
-        val fromMonth = YearMonth.of(parsedYear, 1)
-        val toMonth = YearMonth.of(parsedYear, 12)
-        return savingsAccountBalanceService.monthlySummary(fromMonth, toMonth)
-    }
-
-    @GetMapping("/balances")
-    @Operation(summary = "List recorded savings account balances")
-    fun balances(): List<SavingsAccountBalanceResponse> = savingsAccountBalanceService.listBalances()
-
     @GetMapping("/balances/monthly")
-    @Operation(summary = "List savings account balances grouped by month for a year")
+    @Operation(summary = "List savings account balances and expected progression grouped by month for a year")
     fun balancesByMonth(
         @Parameter(description = "Year (YYYY)")
         @RequestParam year: String,

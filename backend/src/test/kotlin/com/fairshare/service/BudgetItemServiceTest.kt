@@ -30,7 +30,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
-import org.mockito.ArgumentMatchers.anyList
 import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.Mockito.never
@@ -113,32 +112,10 @@ class BudgetItemServiceTest {
     }
 
     @Test
-    fun `dueDatesForYear should return due dates based on first due date`() {
-        val budgetItem =
-            BudgetItem(
-                id = 1,
-                name = "Ruecklage",
-                amount = BigDecimal.TEN,
-                type = BudgetItemType.EXPENSE,
-                frequency = Frequency.QUARTERLY,
-                startDate = LocalDate.of(2024, 11, 1),
-                endDate = null,
-                dueDate = "2024-11",
-                category = Category(1, "cat", BudgetItemType.EXPENSE, 1),
-            )
-        `when`(
-            budgetItemRepository.findDueDateItemsForYear(
-                anyList<Frequency>() ?: emptyList(),
-                any(LocalDate::class.java) ?: LocalDate.now(),
-                any(LocalDate::class.java) ?: LocalDate.now(),
-            ),
-        ).thenReturn(listOf(budgetItem))
-
-        val result = budgetItemService.dueDatesForYear(2025)
-
-        val expected = listOf("2025-02", "2025-05", "2025-08", "2025-11")
-        assertEquals(1, result.size)
-        assertEquals(expected, result.first().dueDates)
+    fun `list should reject mutually exclusive personId and shared filter`() {
+        assertThrows(BadRequestException::class.java) {
+            budgetItemService.list(BudgetItemType.EXPENSE, "2025-03", personId = 1L, shared = true)
+        }
     }
 
     @Test
@@ -185,8 +162,8 @@ class BudgetItemServiceTest {
         assertEquals("New Item", result.name)
         assertEquals(BigDecimal.TEN, result.amount)
         assertEquals(BudgetItemType.INCOME, result.type)
-        assertEquals(1, result.category?.id)
-        assertEquals(1, result.person?.id)
+        assertEquals(1L, result.categoryId)
+        assertEquals(1L, result.personId)
     }
 
     @Test
@@ -251,8 +228,8 @@ class BudgetItemServiceTest {
         // then
         assertEquals("Updated Item", result.name)
         assertEquals(BigDecimal.TEN, result.amount)
-        assertEquals(1, result.category?.id)
-        assertEquals(1, result.person?.id)
+        assertEquals(1L, result.categoryId)
+        assertEquals(1L, result.personId)
     }
 
     @Test

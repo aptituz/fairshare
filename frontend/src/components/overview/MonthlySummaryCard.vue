@@ -18,9 +18,7 @@ SPDX-License-Identifier: GPL-3.0-only
         <div class="text-subtitle-1 font-weight-bold mb-3">Ausgaben</div>
         <ExpenseSummaryList
           :summary="summary"
-          :categories="categories"
           :formatCurrency="formatCurrency"
-          :categoryRank="categoryRank"
         />
       </v-sheet>
     </div>
@@ -33,8 +31,6 @@ import ExpenseSummaryList from "./ExpenseSummaryList.vue";
 
 const props = defineProps({
   summary: { type: Object, default: null },
-  categories: { type: Array, required: true },
-  formatCurrency: { type: Function, required: true },
-  categoryRank: { type: Function, required: true }
+  formatCurrency: { type: Function, required: true }
 });
 </script>

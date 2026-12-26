@@ -952,8 +952,8 @@ const groupedBudgetItems = computed(() => {
   );
   const groups = new Map();
   props.budgetItems.forEach((item) => {
-    const categoryId = item.category?.id ?? null;
-    const label = props.categoryPathLabel(item.category?.id) || "Keine Kategorie";
+    const categoryId = item.categoryId ?? null;
+    const label = props.categoryPathLabel(categoryId) || "Keine Kategorie";
     const key = categoryId ?? `none-${label}`;
     if (!groups.has(key)) {
       groups.set(key, { key, label, categoryId, items: [] });
@@ -1467,9 +1467,9 @@ const startEdit = (budgetItem) => {
   editingName.value = budgetItem.name;
   editingAmount.value = budgetItem.amount;
   originalAmount.value = budgetItem.amount;
-  editingCategoryId.value = budgetItem.category?.id ?? null;
-  editingCategorySearch.value = budgetItem.category?.name || "";
-  editingPersonId.value = budgetItem.person?.id ?? null;
+  editingCategoryId.value = budgetItem.categoryId ?? null;
+  editingCategorySearch.value = categoryNameFor(budgetItem.categoryId) || "";
+  editingPersonId.value = budgetItem.personId ?? null;
   editingFrequency.value = budgetItem.frequency || "MONTHLY";
   editingDueDate.value = budgetItem.dueDate || "";
   editingOneTimeMonth.value = dateToMonth(budgetItem.startDate);
@@ -1576,7 +1576,10 @@ const remove = async (id) => {
 };
 
 const personLabel = (budgetItem) => {
-  return budgetItem.person?.name || "Gemeinsam";
+  if (budgetItem.personId == null) {
+    return "Gemeinsam";
+  }
+  return props.persons.find((person) => person.id === budgetItem.personId)?.name || "Gemeinsam";
 };
 
 const deleteHistoryItem = async (budgetItem) => {

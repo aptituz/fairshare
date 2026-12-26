@@ -15,7 +15,7 @@ final class BudgetStoreTests: XCTestCase {
         return defaults
     }
 
-    func testLoadsSummaryAndCategoriesAndShiftsMonths() async {
+    func testLoadsSummaryAndCategoriesAndShiftsMonthsWithoutRefetchingReferenceData() async {
         let defaults = makeDefaults()
         let api = StubFairshareAPI()
         await api.setCategoriesResult(
@@ -24,27 +24,13 @@ final class BudgetStoreTests: XCTestCase {
                 CategoryResponse(id: 10, name: "Wohnen", type: .expense, rank: 1),
             ]))
         await api.setMonthlySummaryHandler { month in
-            let budgetPerPerson = Decimal(month.month * 100)
+            let balance = Decimal(month.month * 100)
             return MonthlySummaryResponse(
                 totalHouseholdIncome: 5000,
-                totalHouseholdIncomeRecurring: 5000,
-                totalHouseholdExpenditure: 3000,
-                totalHouseholdDueExpenses: 2800,
-                householdBudgetBalance: 2000,
-                sharedHouseholdBudgetBalanceWithoutOneTimeIncome: 2000,
-                expensesByCategory: [],
-                incomeByCategory: [],
-                incomeByBudgetItem: [],
-                incomeByPerson: [],
-                expensesByPerson: [],
-                expensesByBudgetItem: [],
-                sharedHouseholdIncomeTotal: 0,
-                sharedHouseholdExpenditureTotal: 2500,
-                sharedHouseholdDueExpensesTotal: 2300,
-                personalHouseholdDueExpensesTotal: 500,
-                sharedHouseholdReserveShare: 200,
-                budgetPerPerson: budgetPerPerson,
-                costSplit: []
+                totalHouseholdExpenditure: 5000 - balance,
+                householdBudgetBalance: balance,
+                incomeGroups: [],
+                expenseGroups: []
             )
         }
 
@@ -53,7 +39,7 @@ final class BudgetStoreTests: XCTestCase {
 
         await store.loadAll()
         XCTAssertEqual(store.selectedMonth, YearMonth(year: 2026, month: 6))
-        XCTAssertEqual(store.summary?.budgetPerPerson, 600)
+        XCTAssertEqual(store.summary?.householdBudgetBalance, 600)
         XCTAssertEqual(store.categories.count, 2)
         XCTAssertEqual(store.categoryRank(id: 10, fallbackName: "Wohnen"), 1)
         XCTAssertEqual(store.categoryRank(id: 20, fallbackName: "Freizeit"), 2)
@@ -61,8 +47,15 @@ final class BudgetStoreTests: XCTestCase {
 
         await store.shiftMonth(by: 1)
         XCTAssertEqual(store.selectedMonth, YearMonth(year: 2026, month: 7))
-        XCTAssertEqual(store.summary?.budgetPerPerson, 700)
+        XCTAssertEqual(store.summary?.householdBudgetBalance, 700)
         XCTAssertEqual(defaults.string(forKey: "fairshare.selectedMonth"), "2026-07")
+
+        let categoriesFetches = await api.categoriesFetchCount
+        let personsFetches = await api.personsFetchCount
+        let accountsFetches = await api.savingsAccountsFetchCount
+        XCTAssertEqual(categoriesFetches, 1)
+        XCTAssertEqual(personsFetches, 1)
+        XCTAssertEqual(accountsFetches, 1)
     }
 
     func testTriggersUnauthorizedCallbackOn401() async {

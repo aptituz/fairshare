@@ -1,13 +1,13 @@
 /*
- * Copyright (C) 2025 Patrick Schoenfeld <patrick.schoenfeld@gmail.com>
+ * Copyright (C) 2026 Patrick Schoenfeld <patrick.schoenfeld@gmail.com>
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-package com.fairshare.dto
+package com.fairshare.service
 
 import java.math.BigDecimal
 
-data class SavingsAccountBalanceSummaryResponse(
+data class MonthlyBalancePoint(
     val month: String,
     val totalBalance: BigDecimal,
     val expectedBalance: BigDecimal,

@@ -60,9 +60,7 @@ SPDX-License-Identifier: GPL-3.0-only
                 <div class="text-subtitle-1 font-weight-bold mb-3">Ausgaben</div>
                 <ExpenseSummaryList
                   :summary="detailSummaries[month.month]"
-                  :categories="categories"
                   :formatCurrency="formatCurrency"
-                  :categoryRank="categoryRank"
                 />
               </v-sheet>
             </div>
@@ -96,9 +94,7 @@ const props = defineProps({
   summaryMonth: { type: String, required: true },
   fetchYearlySummary: { type: Function, required: true },
   fetchMonthlySummaryForMonth: { type: Function, required: true },
-  categories: { type: Array, required: true },
-  formatCurrency: { type: Function, required: true },
-  categoryRank: { type: Function, required: true }
+  formatCurrency: { type: Function, required: true }
 });
 
 const selectedYear = computed(() =>

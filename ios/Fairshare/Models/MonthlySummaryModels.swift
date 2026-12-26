@@ -18,37 +18,31 @@ enum BudgetFrequency: String, Codable, Equatable, Sendable {
     }
 }
 
-struct CategoryExpenseSummary: Codable, Equatable, Sendable {
-    let categoryId: Int64?
-    let categoryName: String
-    let monthlyAmount: Decimal
-}
-
-struct PersonAmountSummary: Codable, Equatable, Sendable {
-    let personId: Int64?
-    let personName: String
-    let monthlyAmount: Decimal
-}
-
-struct BudgetItemSummary: Codable, Equatable, Sendable {
+struct IncomeItemSummary: Codable, Equatable, Sendable {
     let budgetItemId: Int64?
-    let budgetItemName: String
+    let name: String
     let monthlyAmount: Decimal
+    let frequency: BudgetFrequency
+}
+
+struct IncomePersonGroupResponse: Codable, Equatable, Sendable {
     let personId: Int64?
     let personName: String
-    let categoryId: Int64?
-    let categoryName: String
+    let total: Decimal
+    let items: [IncomeItemSummary]
+}
+
+struct ExpenseItemSummary: Codable, Equatable, Sendable {
+    let budgetItemId: Int64?
+    let name: String
+    let monthlyAmount: Decimal
     let frequency: BudgetFrequency
     let isDue: Bool
 
     private enum CodingKeys: String, CodingKey {
         case budgetItemId
-        case budgetItemName
+        case name
         case monthlyAmount
-        case personId
-        case personName
-        case categoryId
-        case categoryName
         case frequency
         case isDue
         case due
@@ -56,22 +50,14 @@ struct BudgetItemSummary: Codable, Equatable, Sendable {
 
     init(
         budgetItemId: Int64?,
-        budgetItemName: String,
+        name: String,
         monthlyAmount: Decimal,
-        personId: Int64?,
-        personName: String,
-        categoryId: Int64?,
-        categoryName: String,
         frequency: BudgetFrequency,
         isDue: Bool = false
     ) {
         self.budgetItemId = budgetItemId
-        self.budgetItemName = budgetItemName
+        self.name = name
         self.monthlyAmount = monthlyAmount
-        self.personId = personId
-        self.personName = personName
-        self.categoryId = categoryId
-        self.categoryName = categoryName
         self.frequency = frequency
         self.isDue = isDue
     }
@@ -79,12 +65,8 @@ struct BudgetItemSummary: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.budgetItemId = try container.decodeIfPresent(Int64.self, forKey: .budgetItemId)
-        self.budgetItemName = try container.decode(String.self, forKey: .budgetItemName)
+        self.name = try container.decode(String.self, forKey: .name)
         self.monthlyAmount = try container.decode(Decimal.self, forKey: .monthlyAmount)
-        self.personId = try container.decodeIfPresent(Int64.self, forKey: .personId)
-        self.personName = try container.decode(String.self, forKey: .personName)
-        self.categoryId = try container.decodeIfPresent(Int64.self, forKey: .categoryId)
-        self.categoryName = try container.decode(String.self, forKey: .categoryName)
         self.frequency = try container.decode(BudgetFrequency.self, forKey: .frequency)
         if let value = try container.decodeIfPresent(Bool.self, forKey: .isDue) {
             self.isDue = value
@@ -98,15 +80,28 @@ struct BudgetItemSummary: Codable, Equatable, Sendable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(budgetItemId, forKey: .budgetItemId)
-        try container.encode(budgetItemName, forKey: .budgetItemName)
+        try container.encode(name, forKey: .name)
         try container.encode(monthlyAmount, forKey: .monthlyAmount)
-        try container.encodeIfPresent(personId, forKey: .personId)
-        try container.encode(personName, forKey: .personName)
-        try container.encodeIfPresent(categoryId, forKey: .categoryId)
-        try container.encode(categoryName, forKey: .categoryName)
         try container.encode(frequency, forKey: .frequency)
         try container.encode(isDue, forKey: .isDue)
     }
+}
+
+struct ExpenseCategoryGroupResponse: Codable, Equatable, Sendable {
+    let categoryId: Int64?
+    let categoryName: String
+    let rank: Int
+    let total: Decimal
+    let hasOneTimeOrDue: Bool
+    let oneTimeDelta: Decimal
+    let items: [ExpenseItemSummary]
+}
+
+struct ExpensePersonGroupResponse: Codable, Equatable, Sendable {
+    let personId: Int64?
+    let personName: String
+    let total: Decimal
+    let categories: [ExpenseCategoryGroupResponse]
 }
 
 struct PersonCostSplitResponse: Codable, Equatable, Identifiable, Sendable {
@@ -129,22 +124,21 @@ struct PersonCostSplitResponse: Codable, Equatable, Identifiable, Sendable {
 
 struct MonthlySummaryResponse: Codable, Equatable, Sendable {
     let totalHouseholdIncome: Decimal
+    let totalHouseholdExpenditure: Decimal
+    let householdBudgetBalance: Decimal
+    let incomeGroups: [IncomePersonGroupResponse]
+    let expenseGroups: [ExpensePersonGroupResponse]
+}
+
+struct MonthlyCostSplitResponse: Codable, Equatable, Sendable {
+    let totalHouseholdIncome: Decimal
     let totalHouseholdIncomeRecurring: Decimal
     let totalHouseholdExpenditure: Decimal
-    let totalHouseholdDueExpenses: Decimal
-    let householdBudgetBalance: Decimal
-    let sharedHouseholdBudgetBalanceWithoutOneTimeIncome: Decimal
-    let expensesByCategory: [CategoryExpenseSummary]
-    let incomeByCategory: [CategoryExpenseSummary]
-    let incomeByBudgetItem: [BudgetItemSummary]
-    let incomeByPerson: [PersonAmountSummary]
-    let expensesByPerson: [PersonAmountSummary]
-    let expensesByBudgetItem: [BudgetItemSummary]
-    let sharedHouseholdIncomeTotal: Decimal
     let sharedHouseholdExpenditureTotal: Decimal
     let sharedHouseholdDueExpensesTotal: Decimal
     let personalHouseholdDueExpensesTotal: Decimal
     let sharedHouseholdReserveShare: Decimal
+    let sharedHouseholdBudgetBalanceWithoutOneTimeIncome: Decimal
     let budgetPerPerson: Decimal
     let costSplit: [PersonCostSplitResponse]
 }

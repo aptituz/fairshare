@@ -10,6 +10,7 @@ import java.math.BigDecimal
 data class SavingsAccountBalanceMonthResponse(
     val month: String,
     val totalBalance: BigDecimal,
+    val expectedBalance: BigDecimal,
     val expectedMonthlySavings: BigDecimal,
     val actualMonthlySavings: BigDecimal?,
     val balances: List<SavingsAccountBalanceResponse>,

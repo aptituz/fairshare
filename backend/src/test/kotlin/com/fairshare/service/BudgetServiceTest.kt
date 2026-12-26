@@ -5,6 +5,7 @@
 
 package com.fairshare.service
 
+import com.fairshare.dto.MonthlyCostSplitResponse
 import com.fairshare.dto.MonthlySummaryResponse
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemType
@@ -72,27 +73,68 @@ class BudgetServiceTest {
                     startDate = LocalDate.now(),
                 ),
             )
-        val persons = listOf(Person(1, "Person 1", "person1"))
         val expectedResponse =
             MonthlySummaryResponse(
                 totalHouseholdIncome = BigDecimal.TEN,
+                totalHouseholdExpenditure = BigDecimal.ONE,
+                householdBudgetBalance = BigDecimal.TEN.subtract(BigDecimal.ONE),
+                incomeGroups = emptyList(),
+                expenseGroups = emptyList(),
+            )
+
+        `when`(budgetItemRepository.findEffectiveForMonth(BudgetItemType.INCOME, monthStart, monthEnd)).thenReturn(incomeItems)
+        `when`(budgetItemRepository.findEffectiveForMonth(BudgetItemType.EXPENSE, monthStart, monthEnd)).thenReturn(expenseItems)
+        `when`(budgetItemSuspensionRepository.findActiveForItemsAndMonth(listOf(1L), monthStart, monthEnd))
+            .thenReturn(emptyList())
+        `when`(budgetItemSuspensionRepository.findActiveForItemsAndMonth(listOf(2L), monthStart, monthEnd))
+            .thenReturn(emptyList())
+        `when`(monthlySummaryCalculator.calculateSummary(incomeItems, expenseItems, month))
+            .thenReturn(expectedResponse)
+
+        // when
+        val result = budgetService.monthlySummary(month)
+
+        // then
+        assertEquals(expectedResponse, result)
+    }
+
+    @Test
+    fun `monthlyCostSplit should load persons and delegate to calculator`() {
+        val month = YearMonth.of(2025, 1)
+        val monthStart = month.atDay(1)
+        val monthEnd = month.atEndOfMonth()
+        val incomeItems =
+            listOf(
+                BudgetItem(
+                    id = 1,
+                    name = "Salary",
+                    type = BudgetItemType.INCOME,
+                    amount = BigDecimal.TEN,
+                    startDate = LocalDate.now(),
+                ),
+            )
+        val expenseItems =
+            listOf(
+                BudgetItem(
+                    id = 2,
+                    name = "Rent",
+                    type = BudgetItemType.EXPENSE,
+                    amount = BigDecimal.ONE,
+                    startDate = LocalDate.now(),
+                ),
+            )
+        val persons = listOf(Person(1, "Person 1", "person1"))
+        val expectedResponse =
+            MonthlyCostSplitResponse(
+                totalHouseholdIncome = BigDecimal.TEN,
                 totalHouseholdIncomeRecurring = BigDecimal.TEN,
                 totalHouseholdExpenditure = BigDecimal.ONE,
-                totalHouseholdDueExpenses = BigDecimal.ZERO,
-                householdBudgetBalance = BigDecimal.TEN.subtract(BigDecimal.ONE),
-                sharedHouseholdBudgetBalanceWithoutOneTimeIncome = BigDecimal.ZERO,
-                expensesByCategory = emptyList(),
-                incomeByCategory = emptyList(),
-                incomeByBudgetItem = emptyList(),
-                incomeByPerson = emptyList(),
-                expensesByPerson = emptyList(),
-                expensesByBudgetItem = emptyList(),
-                sharedHouseholdIncomeTotal = BigDecimal.ZERO,
-                sharedHouseholdExpenditureTotal = BigDecimal.ZERO,
+                sharedHouseholdExpenditureTotal = BigDecimal.ONE,
                 sharedHouseholdDueExpensesTotal = BigDecimal.ZERO,
                 personalHouseholdDueExpensesTotal = BigDecimal.ZERO,
                 sharedHouseholdReserveShare = BigDecimal.ZERO,
-                budgetPerPerson = BigDecimal.ZERO,
+                sharedHouseholdBudgetBalanceWithoutOneTimeIncome = BigDecimal("9"),
+                budgetPerPerson = BigDecimal("9"),
                 costSplit = emptyList(),
             )
 
@@ -103,13 +145,11 @@ class BudgetServiceTest {
         `when`(budgetItemSuspensionRepository.findActiveForItemsAndMonth(listOf(2L), monthStart, monthEnd))
             .thenReturn(emptyList())
         `when`(personRepository.findAll()).thenReturn(persons)
-        `when`(monthlySummaryCalculator.calculate(incomeItems, expenseItems, month, persons))
+        `when`(monthlySummaryCalculator.calculateCostSplit(incomeItems, expenseItems, month, persons))
             .thenReturn(expectedResponse)
 
-        // when
-        val result = budgetService.monthlySummary(month)
+        val result = budgetService.monthlyCostSplit(month)
 
-        // then
         assertEquals(expectedResponse, result)
     }
 

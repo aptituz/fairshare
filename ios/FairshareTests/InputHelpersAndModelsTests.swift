@@ -30,7 +30,7 @@ final class InputHelpersAndModelsTests: XCTestCase {
         let account = SavingsAccountResponse(
             id: 1,
             name: "Tagesgeld",
-            owner: nil,
+            ownerId: nil,
             startDate: "2026-02-01",
             endDate: "2026-10-31"
         )
@@ -45,19 +45,11 @@ final class InputHelpersAndModelsTests: XCTestCase {
         let json = """
             {
               "id": 5,
-              "name": "Miete",
               "amount": 0.00,
-              "type": "EXPENSE",
               "frequency": "MONTHLY",
-              "planned": true,
-              "categoryCorrection": false,
               "startDate": "2026-03-01",
               "endDate": "2026-04-30",
-              "dueDate": null,
-              "previousBudgetItemId": null,
               "rootBudgetItemId": 1,
-              "category": null,
-              "person": null,
               "suspension": true,
               "suspensionId": 42
             }

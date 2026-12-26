@@ -5,11 +5,13 @@
 
 package com.fairshare.service
 
+import com.fairshare.dto.MonthlyCostSplitResponse
 import com.fairshare.dto.MonthlyExpenseTotalResponse
 import com.fairshare.dto.MonthlySummaryResponse
 import com.fairshare.dto.MonthlyTotalsResponse
 import com.fairshare.dto.YearlyExpenseSummaryResponse
 import com.fairshare.dto.YearlySummaryResponse
+import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemType
 import com.fairshare.repo.BudgetItemRepository
 import com.fairshare.repo.BudgetItemSuspensionRepository
@@ -30,10 +32,22 @@ class BudgetService(
 
     @Transactional(readOnly = true)
     fun monthlySummary(month: YearMonth): MonthlySummaryResponse {
+        log.info("Calculating monthly summary for $month")
+        val (adjustedIncomeItems, adjustedExpenseItems) = loadAdjustedMonthItems(month)
+        return monthlySummaryCalculator.calculateSummary(adjustedIncomeItems, adjustedExpenseItems, month)
+    }
+
+    @Transactional(readOnly = true)
+    fun monthlyCostSplit(month: YearMonth): MonthlyCostSplitResponse {
+        log.info("Calculating monthly cost split for $month")
+        val (adjustedIncomeItems, adjustedExpenseItems) = loadAdjustedMonthItems(month)
+        val persons = personRepository.findAll()
+        return monthlySummaryCalculator.calculateCostSplit(adjustedIncomeItems, adjustedExpenseItems, month, persons)
+    }
+
+    private fun loadAdjustedMonthItems(month: YearMonth): Pair<List<BudgetItem>, List<BudgetItem>> {
         val monthStart = month.atDay(1)
         val monthEnd = month.atEndOfMonth()
-        log.info("Calculating monthly summary for $month")
-
         val incomeItems =
             budgetItemRepository.findEffectiveForMonth(
                 BudgetItemType.INCOME,
@@ -46,10 +60,8 @@ class BudgetService(
                 monthStart,
                 monthEnd,
             )
-        val adjustedIncomeItems = applySuspensionsForMonth(incomeItems, monthStart, monthEnd)
-        val adjustedExpenseItems = applySuspensionsForMonth(expenseItems, monthStart, monthEnd)
-        val persons = personRepository.findAll()
-        return monthlySummaryCalculator.calculate(adjustedIncomeItems, adjustedExpenseItems, month, persons)
+        return applySuspensionsForMonth(incomeItems, monthStart, monthEnd) to
+            applySuspensionsForMonth(expenseItems, monthStart, monthEnd)
     }
 
     fun yearlySummary(year: Int): YearlySummaryResponse {

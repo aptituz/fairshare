@@ -207,7 +207,6 @@ ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip,
 const props = defineProps({
   savingsAccounts: { type: Array, required: true },
   summaryMonth: { type: String, required: true },
-  fetchWealthSummary: { type: Function, required: true },
   fetchWealthBalances: { type: Function, required: true },
   createSavingsAccountBalance: { type: Function, required: true },
   deleteSavingsAccountBalance: { type: Function, required: true },
@@ -218,7 +217,6 @@ const props = defineProps({
 const selectedYear = computed(() =>
   Number(String(props.summaryMonth || "").slice(0, 4)) || new Date().getFullYear()
 );
-const summaryData = ref([]);
 const monthlyBalances = ref([]);
 const balanceDialogOpen = ref(false);
 const selectedAccountId = ref(null);
@@ -230,29 +228,24 @@ const bulkDate = ref("");
 const bulkBalances = ref([]);
 const defaultBalanceDate = ref(`${props.summaryMonth}-01`);
 
-const loadSummary = async () => {
-  summaryData.value = await props.fetchWealthSummary(selectedYear.value);
-};
-
 const loadBalances = async () => {
   monthlyBalances.value = await props.fetchWealthBalances(selectedYear.value);
 };
 
 watch(selectedYear, () => {
-  loadSummary();
   loadBalances();
 }, { immediate: true });
 
 const chartData = computed(() => {
-  if (!summaryData.value.length) {
+  if (!monthlyBalances.value.length) {
     return null;
   }
   return {
-    labels: summaryData.value.map((entry) => entry.month),
+    labels: monthlyBalances.value.map((entry) => entry.month),
     datasets: [
       {
         label: "Gesamtstand",
-        data: summaryData.value.map((entry) => Number(entry.totalBalance || 0)),
+        data: monthlyBalances.value.map((entry) => Number(entry.totalBalance || 0)),
         borderColor: "#1e88e5",
         backgroundColor: "rgba(30,136,229,0.2)",
         pointRadius: 4,
@@ -260,7 +253,7 @@ const chartData = computed(() => {
       },
       {
         label: "Erwarteter Verlauf",
-        data: summaryData.value.map((entry) => Number(entry.expectedBalance || 0)),
+        data: monthlyBalances.value.map((entry) => Number(entry.expectedBalance || 0)),
         borderColor: "#43a047",
         backgroundColor: "rgba(67,160,71,0.15)",
         pointRadius: 4,
@@ -298,10 +291,10 @@ const chartOptions = computed(() => ({
 }));
 
 const currentTotalBalance = computed(() => {
-  if (!summaryData.value.length) {
+  if (!monthlyBalances.value.length) {
     return 0;
   }
-  const last = summaryData.value[summaryData.value.length - 1];
+  const last = monthlyBalances.value[monthlyBalances.value.length - 1];
   return Number(last.totalBalance || 0);
 });
 
@@ -371,7 +364,6 @@ const deleteBalance = async (balance) => {
   }
   const success = await props.deleteSavingsAccountBalance(balance.id);
   if (success) {
-    await loadSummary();
     await loadBalances();
   }
 };
@@ -445,7 +437,6 @@ const submitBalance = async () => {
     balanceDate.value = "";
     balanceAmount.value = "";
     editingBalanceId.value = null;
-    await loadSummary();
     await loadBalances();
   }
 };
@@ -456,7 +447,6 @@ const submitBulkBalances = async () => {
     bulkDialogOpen.value = false;
     bulkDate.value = "";
     bulkBalances.value = [];
-    await loadSummary();
     await loadBalances();
   }
 };

@@ -71,7 +71,7 @@ SPDX-License-Identifier: GPL-3.0-only
             </span>
           </v-list-item-title>
           <v-list-item-subtitle>
-            {{ account.owner?.name || "Gemeinsam" }}
+            {{ ownerName(account.ownerId) }}
           </v-list-item-subtitle>
           <v-list-item-subtitle v-if="account.startDate || account.endDate">
             {{ accountDateLabel(account) }}
@@ -179,10 +179,17 @@ const submitAccount = async () => {
   }
 };
 
+const ownerName = (ownerId) => {
+  if (ownerId == null) {
+    return "Gemeinsam";
+  }
+  return props.persons.find((person) => person.id === ownerId)?.name || "Gemeinsam";
+};
+
 const startAccountEdit = (account) => {
   editingAccountId.value = account.id;
   editingAccountName.value = account.name;
-  editingOwnerId.value = account.owner?.id ?? null;
+  editingOwnerId.value = account.ownerId ?? null;
   editingStartDate.value = formatDate(account.startDate);
   editingEndDate.value = formatDate(account.endDate);
 };
