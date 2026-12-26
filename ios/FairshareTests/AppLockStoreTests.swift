@@ -58,6 +58,39 @@ private final class MutableClock: @unchecked Sendable {
 
 @MainActor
 final class AppLockStoreTests: XCTestCase {
+    func testSecurityWindowPreservesPresentedEditorAndDraft() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.keyWindow
+        let window = UIWindow(windowScene: scene)
+        let root = UIViewController()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previous?.makeKey()
+        }
+
+        let anchor = SecurityWindow<Text>.Anchor()
+        root.view.addSubview(anchor)
+        let editor = UIViewController()
+        let field = UITextField()
+        editor.view.addSubview(field)
+        root.present(editor, animated: false)
+        field.text = "123,45"
+
+        anchor.cover = Text("Locked")
+        let shield = try XCTUnwrap(scene.keyWindow)
+        XCTAssertGreaterThan(shield.windowLevel, window.windowLevel)
+        anchor.cover = Text("Unlocking")
+        XCTAssertTrue(scene.keyWindow === shield)
+
+        anchor.cover = nil
+        XCTAssertTrue(scene.keyWindow === window)
+        XCTAssertTrue(root.presentedViewController === editor)
+        XCTAssertEqual(field.text, "123,45")
+    }
+
+
     private func makeDefaults() -> UserDefaults {
         let suiteName = "com.fairshare.tests.applock.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
