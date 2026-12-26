@@ -210,11 +210,13 @@ class SavingsAccountBalanceServiceTest {
         assertEquals(12, result.size)
         val january = result.first { it.month == "2025-01" }
         assertEquals(BigDecimal("200.00"), january.totalBalance)
+        assertEquals(BigDecimal("100.00"), january.expectedBalance)
         assertEquals(BigDecimal("10.00"), january.expectedMonthlySavings)
         assertEquals(null, january.actualMonthlySavings)
         assertEquals(1, january.balances.size)
         assertEquals(BigDecimal("200.00"), january.balances[0].balanceAmount)
         val february = result.first { it.month == "2025-02" }
+        assertEquals(BigDecimal("110.00"), february.expectedBalance)
         assertEquals(BigDecimal("100.00"), february.actualMonthlySavings)
         val march = result.first { it.month == "2025-03" }
         assertTrue(march.balances.isEmpty())

@@ -12,7 +12,7 @@ fun SavingsAccount.toResponse(): SavingsAccountResponse =
     SavingsAccountResponse(
         id = id,
         name = name,
-        owner = owner?.toResponse(),
+        ownerId = owner?.id,
         startDate = startDate,
         endDate = endDate,
     )

@@ -47,24 +47,22 @@ class SavingsAccountServiceIntegrationTest(
             val responses = service.list().associateBy { it.id }
 
             assertEquals("Personal", responses.getValue(owned.id).name)
-            assertEquals(owner.id, responses.getValue(owned.id).owner?.id)
-            assertEquals("Alex", responses.getValue(owned.id).owner?.name)
+            assertEquals(owner.id, responses.getValue(owned.id).ownerId)
             assertEquals("Shared", responses.getValue(shared.id).name)
-            assertNull(responses.getValue(shared.id).owner)
+            assertNull(responses.getValue(shared.id).ownerId)
             val updated =
                 service.update(
                     owned.id!!,
                     UpdateSavingsAccountRequest("Renamed", owner.id, LocalDate.of(2026, 1, 1), null),
                 )
             assertEquals("Renamed", updated.name)
-            assertEquals("Alex", updated.owner?.name)
+            assertEquals(owner.id, updated.ownerId)
             val balance =
                 balanceService.create(
                     owned.id!!,
                     CreateSavingsAccountBalanceRequest(LocalDate.of(2026, 10, 1), BigDecimal("100")),
                 )
             try {
-                assertEquals(owned.id, balanceService.listBalances().single().savingsAccountId)
                 val monthlyBalances = balanceService.monthlyBalances(2026)
                 assertEquals(
                     owned.id,

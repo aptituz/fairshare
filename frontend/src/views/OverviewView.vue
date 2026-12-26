@@ -17,9 +17,7 @@ SPDX-License-Identifier: GPL-3.0-only
     <v-col cols="12">
     <MonthlySummaryCard
       :summary="summary"
-      :categories="categories"
       :formatCurrency="formatCurrency"
-      :categoryRank="categoryRank"
     />
     </v-col>
   </v-row>
@@ -32,8 +30,6 @@ import MonthlySummaryCard from "../components/overview/MonthlySummaryCard.vue";
 
 const props = defineProps({
   summary: { type: Object, default: null },
-  categories: { type: Array, required: true },
-  formatCurrency: { type: Function, required: true },
-  categoryRank: { type: Function, required: true }
+  formatCurrency: { type: Function, required: true }
 });
 </script>

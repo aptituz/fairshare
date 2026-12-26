@@ -5,48 +5,43 @@ import XCTest
 @testable import Fairshare
 
 final class OverviewGroupingTests: XCTestCase {
-    func testIncomeGroupsPutGemeinsamFirstAndFlagOneTimeItems() {
+    func testIncomeGroupsMapServerGroupsAndFlagOneTimeItems() {
         let summary = makeSummary(
-            incomeItems: [
-                BudgetItemSummary(
-                    budgetItemId: 2,
-                    budgetItemName: "Gehalt",
-                    monthlyAmount: 3000,
-                    personId: 1,
-                    personName: "Sam",
-                    categoryId: 1,
-                    categoryName: "Gehalt",
-                    frequency: .monthly,
-                    isDue: false
-                ),
-                BudgetItemSummary(
-                    budgetItemId: 3,
-                    budgetItemName: "Bonus",
-                    monthlyAmount: 500,
-                    personId: 1,
-                    personName: "Sam",
-                    categoryId: 1,
-                    categoryName: "Gehalt",
-                    frequency: .oneTime,
-                    isDue: false
-                ),
-                BudgetItemSummary(
-                    budgetItemId: 1,
-                    budgetItemName: "Kindergeld",
-                    monthlyAmount: 250,
+            incomeGroups: [
+                IncomePersonGroupResponse(
                     personId: nil,
                     personName: "Gemeinsam",
-                    categoryId: 2,
-                    categoryName: "Familie",
-                    frequency: .monthly,
-                    isDue: false
+                    total: 250,
+                    items: [
+                        IncomeItemSummary(
+                            budgetItemId: 1,
+                            name: "Kindergeld",
+                            monthlyAmount: 250,
+                            frequency: .monthly
+                        )
+                    ]
+                ),
+                IncomePersonGroupResponse(
+                    personId: 1,
+                    personName: "Sam",
+                    total: 3500,
+                    items: [
+                        IncomeItemSummary(
+                            budgetItemId: 3,
+                            name: "Bonus",
+                            monthlyAmount: 500,
+                            frequency: .oneTime
+                        ),
+                        IncomeItemSummary(
+                            budgetItemId: 2,
+                            name: "Gehalt",
+                            monthlyAmount: 3000,
+                            frequency: .monthly
+                        ),
+                    ]
                 ),
             ],
-            incomeByPerson: [
-                PersonAmountSummary(personId: nil, personName: "Gemeinsam", monthlyAmount: 250),
-                PersonAmountSummary(personId: 1, personName: "Sam", monthlyAmount: 3500),
-            ],
-            expenseItems: []
+            expenseGroups: []
         )
 
         let groups = OverviewGrouping.incomeGroups(from: summary)
@@ -59,62 +54,86 @@ final class OverviewGroupingTests: XCTestCase {
         XCTAssertFalse(groups[1].items[1].isOneTime)
     }
 
-    func testExpenseGroupsSortByCategoryRankAndComputeHighlights() {
+    func testExpenseGroupsMapCategoriesAndComputeHighlights() {
         let summary = makeSummary(
-            incomeItems: [],
-            incomeByPerson: [],
-            expenseItems: [
-                BudgetItemSummary(
-                    budgetItemId: 10,
-                    budgetItemName: "Versicherung",
-                    monthlyAmount: 50,
+            incomeGroups: [],
+            expenseGroups: [
+                ExpensePersonGroupResponse(
                     personId: nil,
                     personName: "Gemeinsam",
-                    categoryId: 2,
-                    categoryName: "Fixkosten",
-                    frequency: .yearly,
-                    isDue: false
+                    total: 2050,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 1,
+                            categoryName: "Wohnen",
+                            rank: 1,
+                            total: 1400,
+                            hasOneTimeOrDue: false,
+                            oneTimeDelta: 0,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 11,
+                                    name: "Miete",
+                                    monthlyAmount: 1400,
+                                    frequency: .monthly,
+                                    isDue: false
+                                )
+                            ]
+                        ),
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 2,
+                            categoryName: "Fixkosten",
+                            rank: 2,
+                            total: 650,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: 600,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 10,
+                                    name: "Versicherung",
+                                    monthlyAmount: 50,
+                                    frequency: .yearly,
+                                    isDue: false
+                                ),
+                                ExpenseItemSummary(
+                                    budgetItemId: 10,
+                                    name: "Versicherung (faellig)",
+                                    monthlyAmount: 600,
+                                    frequency: .yearly,
+                                    isDue: true
+                                ),
+                            ]
+                        ),
+                    ]
                 ),
-                BudgetItemSummary(
-                    budgetItemId: 10,
-                    budgetItemName: "Versicherung (faellig)",
-                    monthlyAmount: 600,
-                    personId: nil,
-                    personName: "Gemeinsam",
-                    categoryId: 2,
-                    categoryName: "Fixkosten",
-                    frequency: .yearly,
-                    isDue: true
-                ),
-                BudgetItemSummary(
-                    budgetItemId: 11,
-                    budgetItemName: "Miete",
-                    monthlyAmount: 1400,
-                    personId: nil,
-                    personName: "Gemeinsam",
-                    categoryId: 1,
-                    categoryName: "Wohnen",
-                    frequency: .monthly,
-                    isDue: false
-                ),
-                BudgetItemSummary(
-                    budgetItemId: 12,
-                    budgetItemName: "Nebenkosten Erstattung",
-                    monthlyAmount: -120,
+                ExpensePersonGroupResponse(
                     personId: 1,
                     personName: "Alex",
-                    categoryId: 3,
-                    categoryName: "Sonstiges",
-                    frequency: .oneTime,
-                    isDue: false
+                    total: -120,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 3,
+                            categoryName: "Sonstiges",
+                            rank: 3,
+                            total: -120,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: -120,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 12,
+                                    name: "Nebenkosten Erstattung",
+                                    monthlyAmount: -120,
+                                    frequency: .oneTime,
+                                    isDue: false
+                                )
+                            ]
+                        )
+                    ]
                 ),
             ]
         )
 
-        let ranks: [Int64: Int] = [1: 1, 2: 2, 3: 3]
-        let groups = OverviewGrouping.expenseGroups(from: summary) { categoryId, _ in
-            categoryId.flatMap { ranks[$0] } ?? Int.max
-        }
+        let groups = OverviewGrouping.expenseGroups(from: summary)
 
         XCTAssertEqual(groups.map(\.name), ["Gemeinsam", "Alex"])
         XCTAssertEqual(groups[0].categories.map(\.name), ["Wohnen", "Fixkosten"])
@@ -123,7 +142,6 @@ final class OverviewGroupingTests: XCTestCase {
         XCTAssertEqual(groups[0].categories[1].total, 650)
         XCTAssertEqual(groups[0].categories[1].highlight, .negative)
         XCTAssertEqual(groups[0].categories[1].items.count, 2)
-        // Ensure both regular and due rows for the same budgetItemId have distinct IDs
         XCTAssertNotEqual(groups[0].categories[1].items[0].id, groups[0].categories[1].items[1].id)
         XCTAssertEqual(groups[0].total, 2050)
 
@@ -133,74 +151,127 @@ final class OverviewGroupingTests: XCTestCase {
 
     func testDueExpensesFilterNormalizeSortAndSum() {
         let summary = makeSummary(
-            incomeItems: [],
-            incomeByPerson: [],
-            expenseItems: [
-                BudgetItemSummary(
-                    budgetItemId: 10,
-                    budgetItemName: "Versicherung",
-                    monthlyAmount: 50,
+            incomeGroups: [],
+            expenseGroups: [
+                ExpensePersonGroupResponse(
                     personId: nil,
                     personName: "Gemeinsam",
-                    categoryId: 2,
-                    categoryName: "Fixkosten",
-                    frequency: .yearly,
-                    isDue: false
+                    total: 850,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 2,
+                            categoryName: "Fixkosten",
+                            rank: 2,
+                            total: 650,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: 600,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 10,
+                                    name: "Versicherung",
+                                    monthlyAmount: 50,
+                                    frequency: .yearly,
+                                    isDue: false
+                                ),
+                                ExpenseItemSummary(
+                                    budgetItemId: 10,
+                                    name: "Versicherung (faellig)",
+                                    monthlyAmount: 600,
+                                    frequency: .yearly,
+                                    isDue: true
+                                ),
+                            ]
+                        ),
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 3,
+                            categoryName: "Auto",
+                            rank: 3,
+                            total: 200,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: 200,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 13,
+                                    name: "Einmalige Reparatur",
+                                    monthlyAmount: 200,
+                                    frequency: .oneTime,
+                                    isDue: false
+                                )
+                            ]
+                        ),
+                    ]
                 ),
-                BudgetItemSummary(
-                    budgetItemId: 10,
-                    budgetItemName: "Versicherung (faellig)",
-                    monthlyAmount: 600,
-                    personId: nil,
-                    personName: "Gemeinsam",
-                    categoryId: 2,
-                    categoryName: "Fixkosten",
-                    frequency: .yearly,
-                    isDue: true
-                ),
-                BudgetItemSummary(
-                    budgetItemId: 11,
-                    budgetItemName: "KFZ-Steuer (fällig)",
-                    monthlyAmount: 150,
-                    personId: 1,
-                    personName: "Alex",
-                    categoryId: 3,
-                    categoryName: "Auto",
-                    frequency: .yearly,
-                    isDue: true
-                ),
-                BudgetItemSummary(
-                    budgetItemId: 12,
-                    budgetItemName: "Gewerkschaft (faellig)",
-                    monthlyAmount: 90,
+                ExpensePersonGroupResponse(
                     personId: nil,
                     personName: "",
-                    categoryId: nil,
-                    categoryName: "Uncategorized",
-                    frequency: .quarterly,
-                    isDue: true
+                    total: 90,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: nil,
+                            categoryName: "Uncategorized",
+                            rank: Int.max,
+                            total: 90,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: 90,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 12,
+                                    name: "Gewerkschaft (faellig)",
+                                    monthlyAmount: 90,
+                                    frequency: .quarterly,
+                                    isDue: true
+                                )
+                            ]
+                        )
+                    ]
                 ),
-                BudgetItemSummary(
-                    budgetItemId: 13,
-                    budgetItemName: "Einmalige Reparatur",
-                    monthlyAmount: 200,
-                    personId: nil,
-                    personName: "Gemeinsam",
-                    categoryId: 3,
-                    categoryName: "Auto",
-                    frequency: .oneTime,
-                    isDue: false
+                ExpensePersonGroupResponse(
+                    personId: 1,
+                    personName: "Alex",
+                    total: 150,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 3,
+                            categoryName: "Auto",
+                            rank: 3,
+                            total: 150,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: 150,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 11,
+                                    name: "KFZ-Steuer (fällig)",
+                                    monthlyAmount: 150,
+                                    frequency: .yearly,
+                                    isDue: true
+                                )
+                            ]
+                        )
+                    ]
                 ),
-                BudgetItemSummary(
-                    budgetItemId: 14,
-                    budgetItemName: "Gutschrift (faellig)",
-                    monthlyAmount: -40,
+                ExpensePersonGroupResponse(
                     personId: 2,
                     personName: "Sam",
-                    categoryId: nil,
-                    categoryName: "",
-                    frequency: .unknown,
-                    isDue: true
+                    total: -40,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: nil,
+                            categoryName: "",
+                            rank: Int.max,
+                            total: -40,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: -40,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 14,
+                                    name: "Gutschrift (faellig)",
+                                    monthlyAmount: -40,
+                                    frequency: .unknown,
+                                    isDue: true
+                                )
+                            ]
+                        )
+                    ]
                 ),
             ]
         )
@@ -224,19 +295,31 @@ final class OverviewGroupingTests: XCTestCase {
 
     func testDueExpensesReturnsEmptyWhenNoneAreDue() {
         let summary = makeSummary(
-            incomeItems: [],
-            incomeByPerson: [],
-            expenseItems: [
-                BudgetItemSummary(
-                    budgetItemId: 1,
-                    budgetItemName: "Miete",
-                    monthlyAmount: 1200,
+            incomeGroups: [],
+            expenseGroups: [
+                ExpensePersonGroupResponse(
                     personId: nil,
                     personName: "Gemeinsam",
-                    categoryId: 1,
-                    categoryName: "Wohnen",
-                    frequency: .monthly,
-                    isDue: false
+                    total: 1200,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 1,
+                            categoryName: "Wohnen",
+                            rank: 1,
+                            total: 1200,
+                            hasOneTimeOrDue: false,
+                            oneTimeDelta: 0,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: 1,
+                                    name: "Miete",
+                                    monthlyAmount: 1200,
+                                    frequency: .monthly,
+                                    isDue: false
+                                )
+                            ]
+                        )
+                    ]
                 )
             ]
         )
@@ -249,31 +332,39 @@ final class OverviewGroupingTests: XCTestCase {
 
     func testDueExpensesAssignUniqueIdsForDuplicateNamesWithoutBudgetItemId() {
         let summary = makeSummary(
-            incomeItems: [],
-            incomeByPerson: [],
-            expenseItems: [
-                BudgetItemSummary(
-                    budgetItemId: nil,
-                    budgetItemName: "Beitrag (faellig)",
-                    monthlyAmount: 100,
+            incomeGroups: [],
+            expenseGroups: [
+                ExpensePersonGroupResponse(
                     personId: nil,
                     personName: "Gemeinsam",
-                    categoryId: 1,
-                    categoryName: "Fixkosten",
-                    frequency: .halfYearly,
-                    isDue: true
-                ),
-                BudgetItemSummary(
-                    budgetItemId: nil,
-                    budgetItemName: "Beitrag (faellig)",
-                    monthlyAmount: 200,
-                    personId: nil,
-                    personName: "Gemeinsam",
-                    categoryId: 1,
-                    categoryName: "Fixkosten",
-                    frequency: .halfYearly,
-                    isDue: true
-                ),
+                    total: 300,
+                    categories: [
+                        ExpenseCategoryGroupResponse(
+                            categoryId: 1,
+                            categoryName: "Fixkosten",
+                            rank: 1,
+                            total: 300,
+                            hasOneTimeOrDue: true,
+                            oneTimeDelta: 300,
+                            items: [
+                                ExpenseItemSummary(
+                                    budgetItemId: nil,
+                                    name: "Beitrag (faellig)",
+                                    monthlyAmount: 100,
+                                    frequency: .halfYearly,
+                                    isDue: true
+                                ),
+                                ExpenseItemSummary(
+                                    budgetItemId: nil,
+                                    name: "Beitrag (faellig)",
+                                    monthlyAmount: 200,
+                                    frequency: .halfYearly,
+                                    isDue: true
+                                ),
+                            ]
+                        )
+                    ]
+                )
             ]
         )
 
@@ -285,30 +376,15 @@ final class OverviewGroupingTests: XCTestCase {
     }
 
     private func makeSummary(
-        incomeItems: [BudgetItemSummary],
-        incomeByPerson: [PersonAmountSummary],
-        expenseItems: [BudgetItemSummary]
+        incomeGroups: [IncomePersonGroupResponse],
+        expenseGroups: [ExpensePersonGroupResponse]
     ) -> MonthlySummaryResponse {
         MonthlySummaryResponse(
             totalHouseholdIncome: 3750,
-            totalHouseholdIncomeRecurring: 3250,
             totalHouseholdExpenditure: 1930,
-            totalHouseholdDueExpenses: 600,
             householdBudgetBalance: 1820,
-            sharedHouseholdBudgetBalanceWithoutOneTimeIncome: 1320,
-            expensesByCategory: [],
-            incomeByCategory: [],
-            incomeByBudgetItem: incomeItems,
-            incomeByPerson: incomeByPerson,
-            expensesByPerson: [],
-            expensesByBudgetItem: expenseItems,
-            sharedHouseholdIncomeTotal: 250,
-            sharedHouseholdExpenditureTotal: 1450,
-            sharedHouseholdDueExpensesTotal: 600,
-            personalHouseholdDueExpensesTotal: 0,
-            sharedHouseholdReserveShare: 0,
-            budgetPerPerson: 660,
-            costSplit: []
+            incomeGroups: incomeGroups,
+            expenseGroups: expenseGroups
         )
     }
 }

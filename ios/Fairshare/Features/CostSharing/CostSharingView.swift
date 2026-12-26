@@ -9,9 +9,9 @@ struct CostSharingView: View {
 
     var body: some View {
         Group {
-            if store.isLoading && store.summary == nil {
+            if store.isCostSplitLoading && store.costSplit == nil {
                 loadingView
-            } else if let errorMessage = store.errorMessage, store.summary == nil {
+            } else if let errorMessage = store.errorMessage, store.costSplit == nil {
                 errorUnavailableView(message: errorMessage)
             } else {
                 contentList
@@ -26,9 +26,9 @@ struct CostSharingView: View {
                 .accessibilityLabel("Konto")
             }
         }
-        .task {
-            if store.summary == nil {
-                await store.loadAll()
+        .task(id: store.selectedMonth) {
+            if store.costSplit == nil {
+                await store.loadCostSplit()
             }
         }
     }
@@ -71,7 +71,7 @@ struct CostSharingView: View {
                 Text(message)
             } actions: {
                 Button("Erneut laden") {
-                    Task { await store.loadAll() }
+                    Task { await store.loadCostSplit() }
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -96,7 +96,7 @@ struct CostSharingView: View {
                 }
             }
 
-            if let summary = store.summary {
+            if let summary = store.costSplit {
                 highlightsSection(summary: summary)
                 personSections(summary: summary)
                 householdCostsSection(summary: summary)
@@ -104,10 +104,10 @@ struct CostSharingView: View {
         }
         .listStyle(.insetGrouped)
         .refreshable {
-            await store.loadAll()
+            await store.loadCostSplit()
         }
         .overlay(alignment: .top) {
-            if store.isLoading && store.summary != nil {
+            if store.isCostSplitLoading && store.costSplit != nil {
                 ProgressView()
                     .padding(8)
                     .background(.regularMaterial, in: Circle())
@@ -116,7 +116,7 @@ struct CostSharingView: View {
         }
     }
 
-    private func highlightsSection(summary: MonthlySummaryResponse) -> some View {
+    private func highlightsSection(summary: MonthlyCostSplitResponse) -> some View {
         Section("Auf einen Blick") {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -157,7 +157,7 @@ struct CostSharingView: View {
     }
 
     @ViewBuilder
-    private func personSections(summary: MonthlySummaryResponse) -> some View {
+    private func personSections(summary: MonthlyCostSplitResponse) -> some View {
         if summary.costSplit.isEmpty {
             Section("Personen") {
                 Label("Bitte Personen anlegen.", systemImage: "person.2")
@@ -198,7 +198,7 @@ struct CostSharingView: View {
         }
     }
 
-    private func householdCostsSection(summary: MonthlySummaryResponse) -> some View {
+    private func householdCostsSection(summary: MonthlyCostSplitResponse) -> some View {
         Section {
             AmountRow(
                 title: "Gesamthaushaltseinkommen",

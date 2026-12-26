@@ -5,20 +5,20 @@
 
 package com.fairshare.controller
 
+import com.fairshare.dto.MonthlyCostSplitResponse
 import com.fairshare.dto.MonthlySummaryResponse
 import com.fairshare.dto.YearlyExpenseSummaryResponse
 import com.fairshare.dto.YearlySummaryResponse
+import com.fairshare.exception.BadRequestException
 import com.fairshare.service.BudgetService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
-import org.springframework.http.HttpStatus
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import org.springframework.web.server.ResponseStatusException
 import java.time.YearMonth
 
 @RestController
@@ -34,15 +34,16 @@ class BudgetController(
         @Parameter(description = "Target month in YYYY-MM format", example = "2026-01")
         @RequestParam(required = false)
         month: String?,
-    ): MonthlySummaryResponse {
-        val targetMonth =
-            try {
-                month?.let { YearMonth.parse(it) } ?: YearMonth.now()
-            } catch (ex: Exception) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid month format. Use YYYY-MM.")
-            }
-        return budgetService.monthlySummary(targetMonth)
-    }
+    ): MonthlySummaryResponse = budgetService.monthlySummary(parseTargetMonth(month))
+
+    @GetMapping("/cost-split")
+    @Transactional(readOnly = true)
+    @Operation(summary = "Get monthly cost split across household members")
+    fun costSplit(
+        @Parameter(description = "Target month in YYYY-MM format", example = "2026-01")
+        @RequestParam(required = false)
+        month: String?,
+    ): MonthlyCostSplitResponse = budgetService.monthlyCostSplit(parseTargetMonth(month))
 
     @GetMapping("/yearly-summary")
     @Transactional(readOnly = true)
@@ -70,4 +71,11 @@ class BudgetController(
         val targetYear = year ?: YearMonth.now().year
         return budgetService.yearlyExpenseSummary(targetYear, personId)
     }
+
+    private fun parseTargetMonth(month: String?): YearMonth =
+        try {
+            month?.let { YearMonth.parse(it) } ?: YearMonth.now()
+        } catch (ex: Exception) {
+            throw BadRequestException("Invalid month format. Use YYYY-MM.")
+        }
 }

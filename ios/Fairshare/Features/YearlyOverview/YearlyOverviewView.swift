@@ -271,9 +271,7 @@ private struct YearlyMonthDetailView: View {
 
     private func detailList(summary: MonthlySummaryResponse) -> some View {
         let incomeGroups = OverviewGrouping.incomeGroups(from: summary)
-        let expenseGroups = OverviewGrouping.expenseGroups(from: summary) { categoryId, fallbackName in
-            store.categoryRank(id: categoryId, fallbackName: fallbackName)
-        }
+        let expenseGroups = OverviewGrouping.expenseGroups(from: summary)
 
         return List {
             Section {

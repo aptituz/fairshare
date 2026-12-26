@@ -59,25 +59,29 @@ class BudgetItemServiceIntegrationTest(
             for (type in listOf(null, BudgetItemType.EXPENSE)) {
                 for (month in listOf(null, "2026-10")) {
                     val response = service.list(type, month).single()
-                    assertEquals(category.id, response.category?.id)
-                    assertEquals("Rent", response.category?.name)
-                    assertEquals(person.id, response.person?.id)
-                    assertEquals("Alex", response.person?.name)
+                    assertEquals(category.id, response.categoryId)
+                    assertEquals(person.id, response.personId)
                 }
             }
+            assertEquals(1, service.list(BudgetItemType.EXPENSE, "2026-10", personId = person.id).size)
+            assertEquals(0, service.list(BudgetItemType.EXPENSE, "2026-10", shared = true).size)
+            assertEquals(1, service.list(null, null, personId = person.id).size)
+            assertEquals(0, service.list(null, null, shared = true).size)
             assertEquals(0, service.list(BudgetItemType.INCOME, "2026-10").size)
             assertEquals(0, service.list(null, "2025-12").size)
             assertEquals(
-                "Rent",
+                person.id,
                 service
                     .historyWithSuspensions(item.id!!)
                     .single()
-                    .category
-                    ?.name,
+                    .personId,
             )
             val summary = budgetService.monthlySummary(YearMonth.of(2026, 10))
-            assertEquals("Rent", summary.expensesByCategory.single().categoryName)
-            assertEquals("Alex", summary.expensesByBudgetItem.single().personName)
+            val expenseGroup = summary.expenseGroups.single()
+            assertEquals("Alex", expenseGroup.personName)
+            assertEquals("Rent", expenseGroup.categories.single().categoryName)
+            val costSplit = budgetService.monthlyCostSplit(YearMonth.of(2026, 10))
+            assertEquals(person.id, costSplit.costSplit.single().personId)
         } finally {
             itemRepository.deleteById(item.id!!)
             categoryRepository.deleteById(category.id!!)

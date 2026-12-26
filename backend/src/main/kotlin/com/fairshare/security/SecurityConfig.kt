@@ -32,6 +32,7 @@ class SecurityConfig(
                     AuthenticationEntryPoint { _, response, _ -> response.sendError(HttpServletResponse.SC_UNAUTHORIZED) },
                 )
             }.headers {
+                it.cacheControl { cacheControl -> cacheControl.disable() }
                 it.frameOptions { frame -> frame.deny() }
                 it.referrerPolicy { policy -> policy.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER) }
                 it.permissionsPolicy { policy ->

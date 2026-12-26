@@ -20,17 +20,33 @@ actor StubFairshareAPI: FairshareAPIProviding {
     var monthlySummaryHandler: @Sendable (YearMonth) throws -> MonthlySummaryResponse = { _ in
         throw APIError.networkError("Not configured")
     }
+    var costSplitHandler: @Sendable (YearMonth) throws -> MonthlyCostSplitResponse = { _ in
+        MonthlyCostSplitResponse(
+            totalHouseholdIncome: 0,
+            totalHouseholdIncomeRecurring: 0,
+            totalHouseholdExpenditure: 0,
+            sharedHouseholdExpenditureTotal: 0,
+            sharedHouseholdDueExpensesTotal: 0,
+            personalHouseholdDueExpensesTotal: 0,
+            sharedHouseholdReserveShare: 0,
+            sharedHouseholdBudgetBalanceWithoutOneTimeIncome: 0,
+            budgetPerPerson: 0,
+            costSplit: []
+        )
+    }
     var yearlySummaryHandler: @Sendable (Int) throws -> YearlySummaryResponse = { year in
         YearlySummaryResponse(year: year, months: [])
     }
     var yearlyExpensesHandler: @Sendable (Int, Int64?) throws -> YearlyExpenseSummaryResponse = { year, _ in
         YearlyExpenseSummaryResponse(year: year, months: [])
     }
-    var wealthSummaryResult: [SavingsAccountBalanceSummaryResponse] = []
     var wealthBalancesResult: [SavingsAccountBalanceMonthResponse] = []
     var exportPayloadData = Data("{\"version\":1}".utf8)
     var importedPayloads: [Data] = []
     var logoutCount = 0
+    var categoriesFetchCount = 0
+    var personsFetchCount = 0
+    var savingsAccountsFetchCount = 0
 
     func setStatusResult(_ result: Result<AuthStatusResponse, Error>) { statusResult = result }
     func setTokenPresent(_ value: Bool) { tokenPresent = value }
@@ -41,6 +57,9 @@ actor StubFairshareAPI: FairshareAPIProviding {
     func setBudgetItemsResult(_ result: Result<[BudgetItemResponse], Error>) { budgetItemsResult = result }
     func setMonthlySummaryHandler(_ handler: @escaping @Sendable (YearMonth) throws -> MonthlySummaryResponse) {
         monthlySummaryHandler = handler
+    }
+    func setCostSplitHandler(_ handler: @escaping @Sendable (YearMonth) throws -> MonthlyCostSplitResponse) {
+        costSplitHandler = handler
     }
 
     func baseURL() async -> URL { currentURL }
@@ -81,6 +100,10 @@ actor StubFairshareAPI: FairshareAPIProviding {
         try monthlySummaryHandler(month)
     }
 
+    func fetchCostSplit(month: YearMonth) async throws -> MonthlyCostSplitResponse {
+        try costSplitHandler(month)
+    }
+
     func fetchYearlySummary(year: Int) async throws -> YearlySummaryResponse {
         try yearlySummaryHandler(year)
     }
@@ -89,7 +112,10 @@ actor StubFairshareAPI: FairshareAPIProviding {
         try yearlyExpensesHandler(year, personId)
     }
 
-    func fetchCategories() async throws -> [CategoryResponse] { try categoriesResult.get() }
+    func fetchCategories() async throws -> [CategoryResponse] {
+        categoriesFetchCount += 1
+        return try categoriesResult.get()
+    }
 
     func createCategory(_ request: CreateCategoryRequest) async throws -> CategoryResponse {
         CategoryResponse(id: 99, name: request.name, type: request.type, rank: 99)
@@ -101,7 +127,10 @@ actor StubFairshareAPI: FairshareAPIProviding {
 
     func deleteCategory(id: Int64) async throws {}
 
-    func fetchPersons() async throws -> [PersonResponse] { try personsResult.get() }
+    func fetchPersons() async throws -> [PersonResponse] {
+        personsFetchCount += 1
+        return try personsResult.get()
+    }
 
     func createPerson(_ request: CreatePersonRequest) async throws -> PersonResponse {
         PersonResponse(id: 99, name: request.name, username: request.name.lowercased(), hasPassword: false)
@@ -113,19 +142,21 @@ actor StubFairshareAPI: FairshareAPIProviding {
 
     func setPersonPassword(id: Int64, newPassword: String) async throws {}
 
-    func fetchSavingsAccounts() async throws -> [SavingsAccountResponse] { try savingsAccountsResult.get() }
+    func fetchSavingsAccounts() async throws -> [SavingsAccountResponse] {
+        savingsAccountsFetchCount += 1
+        return try savingsAccountsResult.get()
+    }
 
     func createSavingsAccount(_ request: CreateSavingsAccountRequest) async throws -> SavingsAccountResponse {
-        SavingsAccountResponse(id: 99, name: request.name, owner: nil, startDate: request.startDate, endDate: request.endDate)
+        SavingsAccountResponse(id: 99, name: request.name, ownerId: request.ownerId, startDate: request.startDate, endDate: request.endDate)
     }
 
     func updateSavingsAccount(id: Int64, _ request: UpdateSavingsAccountRequest) async throws -> SavingsAccountResponse {
-        SavingsAccountResponse(id: id, name: request.name, owner: nil, startDate: request.startDate, endDate: request.endDate)
+        SavingsAccountResponse(id: id, name: request.name, ownerId: request.ownerId, startDate: request.startDate, endDate: request.endDate)
     }
 
     func deleteSavingsAccount(id: Int64) async throws {}
 
-    func fetchWealthSummary(year: Int) async throws -> [SavingsAccountBalanceSummaryResponse] { wealthSummaryResult }
     func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse] { wealthBalancesResult }
 
     func createSavingsAccountBalance(
@@ -155,7 +186,12 @@ actor StubFairshareAPI: FairshareAPIProviding {
 
     func deleteSavingsAccountBalance(id: Int64) async throws {}
 
-    func fetchBudgetItems(type: BudgetItemType?, month: YearMonth?) async throws -> [BudgetItemResponse] {
+    func fetchBudgetItems(
+        type: BudgetItemType?,
+        month: YearMonth?,
+        personId: Int64?,
+        shared: Bool?
+    ) async throws -> [BudgetItemResponse] {
         try budgetItemsResult.get()
     }
 
@@ -247,15 +283,6 @@ actor StubFairshareAPI: FairshareAPIProviding {
     func fetchBudgetItemDueDates(id: Int64, year: Int) async throws -> BudgetItemDueDatesResponse {
         BudgetItemDueDatesResponse(
             budgetItemId: id,
-            name: "Item",
-            amount: 100,
-            type: .expense,
-            frequency: .yearly,
-            dueDate: "\(year)-01",
-            startDate: "\(year)-01-01",
-            endDate: nil,
-            category: nil,
-            person: nil,
             dueDates: ["\(year)-01"]
         )
     }

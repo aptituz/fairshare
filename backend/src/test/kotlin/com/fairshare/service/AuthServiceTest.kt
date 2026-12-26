@@ -87,16 +87,20 @@ class AuthServiceTest {
         `when`(personRepository.findByUsername("person3")).thenReturn(person)
         `when`(passwordService.verify("old", "old-hash", null)).thenReturn(PasswordVerificationResult(matches = true))
         `when`(passwordService.encode("new")).thenReturn("new-hash")
+        `when`(jwtService.generateToken("person3", 5)).thenReturn("new-access")
+        `when`(refreshTokenService.issueForPerson(3L, 5)).thenReturn("new-refresh")
 
         try {
-            authService.changePassword(ChangePasswordRequest(currentPassword = "old", newPassword = "new"))
+            val result = authService.changePassword(ChangePasswordRequest(currentPassword = "old", newPassword = "new"))
+
+            assertEquals(5L, person.tokenVersion)
+            assertEquals("new-hash", person.passwordHash)
+            assertEquals("new-access", result.accessToken)
+            assertEquals("new-refresh", result.refreshToken)
+            verify(refreshTokenService).revokeAllForPerson(3L)
         } finally {
             org.springframework.security.core.context.SecurityContextHolder
                 .clearContext()
         }
-
-        assertEquals(5L, person.tokenVersion)
-        assertEquals("new-hash", person.passwordHash)
-        verify(refreshTokenService).revokeAllForPerson(3L)
     }
 }

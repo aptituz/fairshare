@@ -46,7 +46,7 @@ struct BudgetItemFormSheet: View {
         _startMonth = State(initialValue: ISODateHelper.yearMonth(from: editingItem?.startDate) ?? fallbackMonth)
         _endMonth = State(initialValue: ISODateHelper.yearMonth(from: editingItem?.endDate))
         _dueDate = State(initialValue: editingItem?.dueDate.flatMap { YearMonth(apiString: $0) })
-        _selectedCategoryId = State(initialValue: editingItem?.category?.id)
+        _selectedCategoryId = State(initialValue: editingItem?.categoryId)
     }
 
     private var categories: [CategoryResponse] {
@@ -725,7 +725,7 @@ struct BudgetItemHistorySheet: View {
                                 AmountRow(
                                     title: rangeLabel(for: entry),
                                     subtitle:
-                                        "\(entry.isSuspension ? "Ausgesetzt" : entry.frequency.displayLabel) · \(entry.person?.name ?? "Gemeinsam")",
+                                        "\(entry.isSuspension ? "Ausgesetzt" : entry.frequency.displayLabel) · \(store.personName(for: entry.personId))",
                                     amount: entry.amount,
                                     titleColor: entry.isSuspension ? .orange : nil
                                 )

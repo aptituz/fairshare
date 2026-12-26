@@ -52,17 +52,38 @@ class BudgetItemService(
     fun list(
         type: BudgetItemType?,
         month: String?,
+        personId: Long? = null,
+        shared: Boolean? = null,
     ): List<BudgetItemResponse> {
+        if (shared == true && personId != null) {
+            throw BadRequestException("Cannot filter by both personId and shared=true.")
+        }
+        val filterByPerson = shared == true || personId != null
+        val targetPersonId = if (shared == true) null else personId
         if (month != null) {
             val parsedMonth = parseYearMonth(month)
             val monthStart = parsedMonth.atDay(1)
             val monthEnd = parsedMonth.atEndOfMonth()
             val items =
-                type?.let { budgetItemRepository.findEffectiveForMonth(it, monthStart, monthEnd) }
-                    ?: budgetItemRepository.findEffectiveForMonth(monthStart, monthEnd)
+                if (filterByPerson) {
+                    type?.let {
+                        budgetItemRepository.findEffectiveForMonthByPerson(it, targetPersonId, monthStart, monthEnd)
+                    } ?: budgetItemRepository.findEffectiveForMonthByPerson(targetPersonId, monthStart, monthEnd)
+                } else {
+                    type?.let { budgetItemRepository.findEffectiveForMonth(it, monthStart, monthEnd) }
+                        ?: budgetItemRepository.findEffectiveForMonth(monthStart, monthEnd)
+                }
             return applySuspensionsToResponses(items, monthStart, monthEnd, parsedMonth)
         }
-        val items = type?.let { budgetItemRepository.findByType(it) } ?: budgetItemRepository.findAll()
+        val items =
+            when {
+                shared == true && type != null -> budgetItemRepository.findByTypeAndPersonIsNull(type)
+                shared == true -> budgetItemRepository.findByPersonIsNull()
+                personId != null && type != null -> budgetItemRepository.findByTypeAndPersonId(type, personId)
+                personId != null -> budgetItemRepository.findByPersonId(personId)
+                type != null -> budgetItemRepository.findByType(type)
+                else -> budgetItemRepository.findAll()
+            }
         return items.map { it.toResponse() }
     }
 
@@ -88,19 +109,12 @@ class BudgetItemService(
             items.map { item ->
                 BudgetItemHistoryEntryResponse(
                     id = item.id,
-                    name = item.name,
                     amount = item.amount,
-                    type = item.type,
                     frequency = item.frequency,
-                    planned = item.planned,
-                    categoryCorrection = item.categoryCorrection,
                     startDate = item.startDate,
                     endDate = item.endDate,
-                    dueDate = item.dueDate,
-                    previousBudgetItemId = item.previousBudgetItem?.id,
                     rootBudgetItemId = item.rootBudgetItem?.id,
-                    category = item.category?.toResponse(),
-                    person = item.person?.toResponse(),
+                    personId = item.person?.id,
                     isSuspension = false,
                     suspensionId = null,
                 )
@@ -110,19 +124,12 @@ class BudgetItemService(
                 val item = suspension.budgetItem
                 BudgetItemHistoryEntryResponse(
                     id = item.id,
-                    name = item.name,
-                    amount = java.math.BigDecimal.ZERO,
-                    type = item.type,
+                    amount = BigDecimal.ZERO,
                     frequency = Frequency.MONTHLY,
-                    planned = item.planned,
-                    categoryCorrection = item.categoryCorrection,
                     startDate = suspension.startDate,
                     endDate = suspension.endDate,
-                    dueDate = item.dueDate,
-                    previousBudgetItemId = item.previousBudgetItem?.id,
                     rootBudgetItemId = item.rootBudgetItem?.id,
-                    category = item.category?.toResponse(),
-                    person = item.person?.toResponse(),
+                    personId = item.person?.id,
                     isSuspension = true,
                     suspensionId = suspension.id,
                 )
@@ -133,26 +140,6 @@ class BudgetItemService(
                     .thenBy { if (it.isSuspension) 1 else 0 }
                     .thenBy { it.id ?: 0L },
             )
-    }
-
-    @Transactional(readOnly = true)
-    fun dueDatesForYear(year: Int): List<BudgetItemDueDatesResponse> {
-        val yearStart = LocalDate.of(year, 1, 1)
-        val yearEnd = LocalDate.of(year, 12, 31)
-        val items = budgetItemRepository.findDueDateItemsForYear(dueDateFrequencies, yearStart, yearEnd)
-        return items.mapNotNull { item ->
-            val dueDate = item.dueDate ?: return@mapNotNull null
-            val dueMonth = parseYearMonth(dueDate)
-            val dueDates = dueDatesForRange(item, dueMonth, yearStart, yearEnd)
-            if (dueDates.isEmpty()) {
-                null
-            } else {
-                item.toDueDatesResponse(
-                    dueMonth.toString(),
-                    dueDates.map { it.toString() },
-                )
-            }
-        }
     }
 
     @Transactional(readOnly = true)
@@ -174,10 +161,7 @@ class BudgetItemService(
         val yearEnd = LocalDate.of(year, 12, 31)
         val dueMonth = parseYearMonth(dueDate)
         val dueDates = dueDatesForRange(budgetItem, dueMonth, yearStart, yearEnd)
-        return budgetItem.toDueDatesResponse(
-            dueMonth.toString(),
-            dueDates.map { it.toString() },
-        )
+        return budgetItem.toDueDatesResponse(dueDates.map { it.toString() })
     }
 
     fun deleteSuspension(id: Long) {

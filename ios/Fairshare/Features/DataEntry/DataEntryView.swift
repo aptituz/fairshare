@@ -74,23 +74,13 @@ struct DataEntryView: View {
     }
 
     private var filteredItems: [BudgetItemResponse] {
-        let monthStart = ISODateHelper.monthStartISOString(for: store.selectedMonth)
-        let monthEnd = ISODateHelper.monthEndISOString(for: store.selectedMonth)
-        return store.budgetItems.filter { item in
-            guard item.type == selectedType else { return false }
-            let start = String(item.startDate.prefix(10))
-            if start > monthEnd { return false }
-            if let end = item.endDate.map({ String($0.prefix(10)) }), !end.isEmpty, end < monthStart {
-                return false
-            }
-            switch selectedScope {
-            case .shared:
-                return item.person == nil
-            case let .person(personId):
-                return item.person?.id == personId
-            }
+        store.budgetItems.sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private var budgetItemsReloadKey: String {
+        "\(store.selectedMonth.apiString)-\(selectedScope.id)-\(selectedType.rawValue)"
     }
 
     private struct ExpenseCategorySection: Identifiable {
@@ -110,7 +100,7 @@ struct DataEntryView: View {
     private var groupedExpenseSections: [ExpenseCategorySection] {
         var buckets: [String: ExpenseCategoryBucket] = [:]
         for item in filteredItems {
-            let categoryId = item.category?.id
+            let categoryId = item.categoryId
             let label = store.categoryName(for: categoryId)
             let key = categoryId.map { "cat-\($0)" } ?? "none-\(label)"
             var existing = buckets[key] ?? ExpenseCategoryBucket(label: label, categoryId: categoryId, items: [])
@@ -191,8 +181,11 @@ struct DataEntryView: View {
             }
         }
         .refreshable {
-            await store.loadAll()
+            await loadItems()
             await loadExpenseYearlySummary()
+        }
+        .task(id: budgetItemsReloadKey) {
+            await loadItems()
         }
         .task(id: expenseReloadKey) {
             await loadExpenseYearlySummary()
@@ -481,6 +474,14 @@ struct DataEntryView: View {
                 personId: selectedScope.personId
             )
         }
+    }
+
+    private func loadItems() async {
+        await store.loadBudgetItems(
+            type: selectedType,
+            personId: selectedScope.personId,
+            shared: selectedScope.personId == nil
+        )
     }
 
     private func loadExpenseYearlySummary() async {

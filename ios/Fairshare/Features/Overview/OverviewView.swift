@@ -36,9 +36,9 @@ struct OverviewView: View {
                 .accessibilityLabel("Konto")
             }
         }
-        .task {
+        .task(id: store.selectedMonth) {
             if store.summary == nil {
-                await store.loadAll()
+                await store.loadSummary()
             }
         }
     }
@@ -68,7 +68,7 @@ struct OverviewView: View {
                 Text(message)
             } actions: {
                 Button("Erneut laden") {
-                    Task { await store.loadAll() }
+                    Task { await store.loadSummary() }
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -131,7 +131,7 @@ struct OverviewView: View {
         }
         .listStyle(.insetGrouped)
         .refreshable {
-            await store.loadAll()
+            await store.loadSummary()
         }
         .overlay(alignment: .top) {
             if store.isLoading && store.summary != nil {
@@ -271,9 +271,7 @@ struct OverviewView: View {
 
     @ViewBuilder
     private func expenseSections(summary: MonthlySummaryResponse) -> some View {
-        let groups = OverviewGrouping.expenseGroups(from: summary) { categoryId, fallbackName in
-            store.categoryRank(id: categoryId, fallbackName: fallbackName)
-        }
+        let groups = OverviewGrouping.expenseGroups(from: summary)
 
         if groups.isEmpty {
             Section("Ausgaben") {

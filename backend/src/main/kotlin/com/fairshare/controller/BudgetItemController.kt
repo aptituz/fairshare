@@ -48,7 +48,13 @@ class BudgetItemController(
         @Parameter(description = "Filter by month (YYYY-MM)", example = "2025-03")
         @RequestParam(required = false)
         month: String?,
-    ): List<BudgetItemResponse> = budgetItemService.list(type, month)
+        @Parameter(description = "Filter by person id", example = "1")
+        @RequestParam(required = false)
+        personId: Long?,
+        @Parameter(description = "Filter for shared items only (person is null)", example = "true")
+        @RequestParam(required = false)
+        shared: Boolean?,
+    ): List<BudgetItemResponse> = budgetItemService.list(type, month, personId, shared)
 
     @PostMapping
     @Operation(summary = "Create a budget item")
@@ -96,14 +102,6 @@ class BudgetItemController(
     fun history(
         @PathVariable id: Long,
     ): List<BudgetItemHistoryEntryResponse> = budgetItemService.historyWithSuspensions(id)
-
-    @GetMapping("/due-dates")
-    @Operation(summary = "List due dates for recurring budget items")
-    fun dueDatesForYear(
-        @Parameter(description = "Year for which due dates are returned", example = "2025")
-        @RequestParam
-        year: Int,
-    ): List<BudgetItemDueDatesResponse> = budgetItemService.dueDatesForYear(year)
 
     @GetMapping("/{id}/due-dates")
     @Operation(summary = "Get due dates for a budget item")

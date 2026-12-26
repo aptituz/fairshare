@@ -8,7 +8,6 @@ struct WealthView: View {
     @Bindable var store: BudgetStore
     let onOpenAccount: () -> Void
 
-    @State private var summaryData: [SavingsAccountBalanceSummaryResponse] = []
     @State private var monthlyBalances: [SavingsAccountBalanceMonthResponse] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -23,7 +22,7 @@ struct WealthView: View {
     }
 
     private var currentTotalBalance: Decimal {
-        summaryData.last?.totalBalance ?? .zero
+        monthlyBalances.last?.totalBalance ?? .zero
     }
 
     private var sortedMonthlyBalances: [SavingsAccountBalanceMonthResponse] {
@@ -32,9 +31,9 @@ struct WealthView: View {
 
     var body: some View {
         Group {
-            if isLoading && summaryData.isEmpty && monthlyBalances.isEmpty {
+            if isLoading && monthlyBalances.isEmpty {
                 loadingView
-            } else if let errorMessage, summaryData.isEmpty && monthlyBalances.isEmpty {
+            } else if let errorMessage, monthlyBalances.isEmpty {
                 errorView(message: errorMessage)
             } else {
                 contentList
@@ -187,7 +186,7 @@ struct WealthView: View {
                 .padding(.vertical, 4)
             }
 
-            if !summaryData.isEmpty {
+            if !monthlyBalances.isEmpty {
                 chartSection
             }
 
@@ -209,7 +208,7 @@ struct WealthView: View {
     }
 
     private var chartSection: some View {
-        let points = chartPoints(from: summaryData)
+        let points = chartPoints(from: monthlyBalances)
         return Section("Verlauf \(String(store.selectedYear))") {
             Chart(points) { point in
                 LineMark(
@@ -312,11 +311,7 @@ struct WealthView: View {
         isLoading = true
         errorMessage = nil
         do {
-            async let summary = store.fetchWealthSummary(year: store.selectedYear)
-            async let balances = store.fetchWealthBalances(year: store.selectedYear)
-            let (summaryResult, balancesResult) = try await (summary, balances)
-            summaryData = summaryResult
-            monthlyBalances = balancesResult
+            monthlyBalances = try await store.fetchWealthBalances(year: store.selectedYear)
             isLoading = false
         } catch {
             isLoading = false
@@ -346,7 +341,7 @@ struct WealthView: View {
         "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
     ]
 
-    private func chartPoints(from entries: [SavingsAccountBalanceSummaryResponse]) -> [WealthChartPoint] {
+    private func chartPoints(from entries: [SavingsAccountBalanceMonthResponse]) -> [WealthChartPoint] {
         entries.flatMap { entry -> [WealthChartPoint] in
             let label: String
             if let ym = entry.yearMonth {

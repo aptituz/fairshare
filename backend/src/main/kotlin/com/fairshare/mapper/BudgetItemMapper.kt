@@ -25,6 +25,6 @@ fun BudgetItem.toResponse(nextDueMonth: String? = null): BudgetItemResponse =
         nextDueMonth = nextDueMonth,
         previousBudgetItemId = previousBudgetItem?.id,
         rootBudgetItemId = rootBudgetItem?.id,
-        category = category?.toResponse(),
-        person = person?.toResponse(),
+        categoryId = category?.id,
+        personId = person?.id,
     )

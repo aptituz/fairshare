@@ -100,7 +100,7 @@ class JwtAuthenticationIntegrationTest(
                 }.andExpect {
                     status { isUnauthorized() }
                     header { exists("X-Request-ID") }
-                    header { string("Access-Control-Expose-Headers", "X-Request-ID") }
+                    header { string("Access-Control-Expose-Headers", "X-Request-ID, ETag") }
                 }.andReturn()
 
         assertTrue(output.out.contains("requestId=${result.response.getHeader("X-Request-ID")}"))

@@ -9,7 +9,6 @@ import com.fairshare.dto.CreateSavingsAccountBalanceRequest
 import com.fairshare.dto.CreateSavingsAccountBalancesRequest
 import com.fairshare.dto.SavingsAccountBalanceMonthResponse
 import com.fairshare.dto.SavingsAccountBalanceResponse
-import com.fairshare.dto.SavingsAccountBalanceSummaryResponse
 import com.fairshare.exception.BadRequestException
 import com.fairshare.exception.NotFoundException
 import com.fairshare.mapper.toResponse
@@ -62,9 +61,6 @@ class SavingsAccountBalanceService(
         }
     }
 
-    fun listBalances(): List<SavingsAccountBalanceResponse> =
-        savingsAccountBalanceRepository.findAllByOrderByBalanceDateDescIdDesc().map { it.toResponse() }
-
     fun monthlyBalances(year: Int): List<SavingsAccountBalanceMonthResponse> {
         val range = yearRange(year)
         val summaries = monthlySummary(range.first, range.second)
@@ -82,6 +78,7 @@ class SavingsAccountBalanceService(
             SavingsAccountBalanceMonthResponse(
                 month = summary.month,
                 totalBalance = summary.totalBalance,
+                expectedBalance = summary.expectedBalance,
                 expectedMonthlySavings = summary.expectedMonthlySavings,
                 actualMonthlySavings = actualMonthlySavings,
                 balances = monthBalances,
@@ -97,10 +94,10 @@ class SavingsAccountBalanceService(
         savingsAccountBalanceRepository.delete(balance)
     }
 
-    fun monthlySummary(
+    internal fun monthlySummary(
         from: YearMonth,
         to: YearMonth,
-    ): List<SavingsAccountBalanceSummaryResponse> {
+    ): List<MonthlyBalancePoint> {
         val context = buildSummaryContext(from, to)
         if (context.accountIds.isEmpty()) {
             return emptyList()
@@ -174,7 +171,7 @@ class SavingsAccountBalanceService(
         return SummaryContext(accountIds, balancesByAccount, months, householdBalances)
     }
 
-    private fun buildMonthlySummaries(context: SummaryContext): List<SavingsAccountBalanceSummaryResponse> {
+    private fun buildMonthlySummaries(context: SummaryContext): List<MonthlyBalancePoint> {
         val indices = context.accountIds.associateWith { 0 }.toMutableMap()
         val currentAmounts = mutableMapOf<Long, BigDecimal>()
         context.accountIds.forEach { accountId ->
@@ -195,7 +192,7 @@ class SavingsAccountBalanceService(
             val total = sumActiveBalances(currentAmounts, activeAccountIds)
             val monthlyBalance = context.householdBalances[month.toString()] ?: BigDecimal.ZERO
             val response =
-                SavingsAccountBalanceSummaryResponse(
+                MonthlyBalancePoint(
                     month = month.toString(),
                     totalBalance = total,
                     expectedBalance = expectedBalance,

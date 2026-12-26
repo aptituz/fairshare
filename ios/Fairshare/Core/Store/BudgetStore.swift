@@ -9,19 +9,31 @@ import Observation
 final class BudgetStore {
     private static let selectedMonthStorageKey = "fairshare.selectedMonth"
 
+    private struct ActiveBudgetItemFilter: Equatable {
+        let type: BudgetItemType
+        let personId: Int64?
+        let shared: Bool
+    }
+
     private let api: FairshareAPIProviding
     private let userDefaults: UserDefaults
     private let onUnauthorized: @MainActor () async -> Void
 
     private(set) var selectedMonth: YearMonth
     private(set) var summary: MonthlySummaryResponse?
+    private(set) var costSplit: MonthlyCostSplitResponse?
     private(set) var categories: [CategoryResponse] = []
     private(set) var persons: [PersonResponse] = []
     private(set) var savingsAccounts: [SavingsAccountResponse] = []
     private(set) var budgetItems: [BudgetItemResponse] = []
     private(set) var isLoading = false
+    private(set) var isCostSplitLoading = false
+    private(set) var isBudgetItemsLoading = false
     private(set) var isSaving = false
     private(set) var errorMessage: String?
+
+    private var referenceDataLoaded = false
+    private var activeBudgetItemFilter: ActiveBudgetItemFilter?
 
     init(
         api: FairshareAPIProviding,
@@ -72,21 +84,20 @@ final class BudgetStore {
             async let fetchedCategories = api.fetchCategories()
             async let fetchedPersons = api.fetchPersons()
             async let fetchedAccounts = api.fetchSavingsAccounts()
-            async let fetchedItems = api.fetchBudgetItems(type: nil, month: targetMonth)
 
-            let (summaryResp, categoriesResp, personsResp, accountsResp, itemsResp) = try await (
+            let (summaryResp, categoriesResp, personsResp, accountsResp) = try await (
                 fetchedSummary,
                 fetchedCategories,
                 fetchedPersons,
-                fetchedAccounts,
-                fetchedItems
+                fetchedAccounts
             )
             guard selectedMonth == targetMonth else { return }
             summary = summaryResp
+            costSplit = nil
             categories = categoriesResp
             persons = personsResp
             savingsAccounts = accountsResp
-            budgetItems = itemsResp
+            referenceDataLoaded = true
             isLoading = false
         } catch let apiError as APIError where apiError.isUnauthorized {
             guard selectedMonth == targetMonth else { return }
@@ -100,11 +111,124 @@ final class BudgetStore {
         }
     }
 
+    func loadReferenceData() async {
+        errorMessage = nil
+        do {
+            async let fetchedCategories = api.fetchCategories()
+            async let fetchedPersons = api.fetchPersons()
+            async let fetchedAccounts = api.fetchSavingsAccounts()
+
+            let (categoriesResp, personsResp, accountsResp) = try await (
+                fetchedCategories,
+                fetchedPersons,
+                fetchedAccounts
+            )
+            categories = categoriesResp
+            persons = personsResp
+            savingsAccounts = accountsResp
+            referenceDataLoaded = true
+        } catch let apiError as APIError where apiError.isUnauthorized {
+            reset()
+            await onUnauthorized()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadSummary() async {
+        let targetMonth = selectedMonth
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            let summaryResp = try await api.fetchMonthlySummary(month: targetMonth)
+            guard selectedMonth == targetMonth else { return }
+            summary = summaryResp
+            isLoading = false
+        } catch let apiError as APIError where apiError.isUnauthorized {
+            guard selectedMonth == targetMonth else { return }
+            isLoading = false
+            reset()
+            await onUnauthorized()
+        } catch {
+            guard selectedMonth == targetMonth else { return }
+            isLoading = false
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadCostSplit() async {
+        let targetMonth = selectedMonth
+        isCostSplitLoading = true
+        errorMessage = nil
+
+        do {
+            let splitResp = try await api.fetchCostSplit(month: targetMonth)
+            guard selectedMonth == targetMonth else { return }
+            costSplit = splitResp
+            isCostSplitLoading = false
+        } catch let apiError as APIError where apiError.isUnauthorized {
+            guard selectedMonth == targetMonth else { return }
+            isCostSplitLoading = false
+            reset()
+            await onUnauthorized()
+        } catch {
+            guard selectedMonth == targetMonth else { return }
+            isCostSplitLoading = false
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadBudgetItems(type: BudgetItemType, personId: Int64?, shared: Bool) async {
+        let targetMonth = selectedMonth
+        let filter = ActiveBudgetItemFilter(type: type, personId: personId, shared: shared)
+        activeBudgetItemFilter = filter
+        isBudgetItemsLoading = true
+        errorMessage = nil
+
+        do {
+            let itemsResp = try await api.fetchBudgetItems(
+                type: type,
+                month: targetMonth,
+                personId: shared ? nil : personId,
+                shared: shared ? true : nil
+            )
+            guard selectedMonth == targetMonth, activeBudgetItemFilter == filter else { return }
+            budgetItems = itemsResp
+            isBudgetItemsLoading = false
+        } catch let apiError as APIError where apiError.isUnauthorized {
+            guard selectedMonth == targetMonth else { return }
+            isBudgetItemsLoading = false
+            reset()
+            await onUnauthorized()
+        } catch {
+            guard selectedMonth == targetMonth else { return }
+            isBudgetItemsLoading = false
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func selectMonth(_ month: YearMonth) async {
         guard month != selectedMonth else { return }
+        let reloadSummary = summary != nil
+        let reloadCostSplit = costSplit != nil
         selectedMonth = month
         userDefaults.set(month.apiString, forKey: Self.selectedMonthStorageKey)
-        await loadAll()
+        summary = nil
+        costSplit = nil
+        budgetItems = []
+
+        if !referenceDataLoaded {
+            await loadAll()
+            return
+        }
+
+        if reloadSummary {
+            await loadSummary()
+        }
+        if reloadCostSplit {
+            await loadCostSplit()
+        }
     }
 
     func shiftMonth(by delta: Int) async {
@@ -112,7 +236,13 @@ final class BudgetStore {
     }
 
     func selectYear(_ year: Int) async {
-        await selectMonth(YearMonth(year: year, month: selectedMonth.month))
+        let nextMonth = YearMonth(year: year, month: selectedMonth.month)
+        guard nextMonth != selectedMonth else { return }
+        selectedMonth = nextMonth
+        userDefaults.set(nextMonth.apiString, forKey: Self.selectedMonthStorageKey)
+        summary = nil
+        costSplit = nil
+        budgetItems = []
     }
 
     func shiftYear(by delta: Int) async {
@@ -137,18 +267,28 @@ final class BudgetStore {
         return categories.first(where: { $0.id == categoryId })?.name ?? "Keine Kategorie"
     }
 
+    func personName(for personId: Int64?) -> String {
+        guard let personId else { return "Gemeinsam" }
+        return persons.first(where: { $0.id == personId })?.name ?? "Gemeinsam"
+    }
+
     func savingsAccountName(for accountId: Int64) -> String {
         savingsAccounts.first(where: { $0.id == accountId })?.name ?? "Unbekannt"
     }
 
     func reset() {
         summary = nil
+        costSplit = nil
         categories = []
         persons = []
         savingsAccounts = []
         budgetItems = []
+        referenceDataLoaded = false
+        activeBudgetItemFilter = nil
         errorMessage = nil
         isLoading = false
+        isCostSplitLoading = false
+        isBudgetItemsLoading = false
         isSaving = false
     }
 
@@ -164,10 +304,6 @@ final class BudgetStore {
 
     func fetchYearlyExpenses(year: Int, personId: Int64?) async throws -> YearlyExpenseSummaryResponse {
         try await performRequest { try await api.fetchYearlyExpenses(year: year, personId: personId) }
-    }
-
-    func fetchWealthSummary(year: Int) async throws -> [SavingsAccountBalanceSummaryResponse] {
-        try await performRequest { try await api.fetchWealthSummary(year: year) }
     }
 
     func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse] {
@@ -207,19 +343,19 @@ final class BudgetStore {
     // MARK: - Budget Items CRUD & Lifecycle
 
     func createBudgetItem(_ request: CreateBudgetItemRequest) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             _ = try await api.createBudgetItem(request)
         }
     }
 
     func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             _ = try await api.updateBudgetItem(id: id, request)
         }
     }
 
     func deleteBudgetItem(id: Int64) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             try await api.deleteBudgetItem(id: id)
         }
     }
@@ -230,7 +366,7 @@ final class BudgetStore {
         startMonth: YearMonth,
         endMonth: YearMonth?
     ) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             _ = try await api.changeBudgetItemValue(
                 id: id,
                 BudgetItemValueChangeRequest(
@@ -243,7 +379,7 @@ final class BudgetStore {
     }
 
     func overrideBudgetItemForMonth(id: Int64, month: YearMonth, amount: Decimal) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             _ = try await api.overrideBudgetItemMonth(
                 id: id,
                 BudgetItemOverrideRequest(month: month.apiString, amount: amount)
@@ -252,7 +388,7 @@ final class BudgetStore {
     }
 
     func suspendBudgetItem(id: Int64, startMonth: YearMonth, endMonth: YearMonth?) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             _ = try await api.suspendBudgetItem(
                 id: id,
                 SuspendBudgetItemRequest(
@@ -264,7 +400,7 @@ final class BudgetStore {
     }
 
     func resumeBudgetItem(id: Int64, startMonth: YearMonth) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             _ = try await api.resumeBudgetItem(
                 id: id,
                 ResumeBudgetItemRequest(startMonth: startMonth.apiString)
@@ -277,7 +413,7 @@ final class BudgetStore {
     }
 
     func deleteBudgetItemSuspension(id: Int64) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             try await api.deleteBudgetItemSuspension(id: id)
         }
     }
@@ -292,7 +428,7 @@ final class BudgetStore {
         actualAmount: Decimal,
         personId: Int64?
     ) async throws {
-        try await performMutationAndRefresh {
+        try await performBudgetItemMutation {
             _ = try await api.createCategoryCorrection(
                 CategoryCorrectionRequest(
                     categoryId: categoryId,
@@ -312,20 +448,29 @@ final class BudgetStore {
         let created = try await performRequest {
             try await api.createCategory(CreateCategoryRequest(name: trimmed, type: type))
         }
-        await loadAll()
+        categories.append(created)
+        invalidateMonthlyCaches()
         return created
     }
 
     func updateCategory(id: Int64, name: String) async throws {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        try await performMutationAndRefresh {
-            _ = try await api.updateCategory(id: id, UpdateCategoryRequest(name: trimmed))
+        try await performMutation {
+            let updated = try await api.updateCategory(id: id, UpdateCategoryRequest(name: trimmed))
+            if let index = categories.firstIndex(where: { $0.id == id }) {
+                categories[index] = updated
+            } else {
+                categories.append(updated)
+            }
+            invalidateMonthlyCaches()
         }
     }
 
     func deleteCategory(id: Int64) async throws {
-        try await performMutationAndRefresh {
+        try await performMutation {
             try await api.deleteCategory(id: id)
+            categories.removeAll { $0.id == id }
+            invalidateMonthlyCaches()
         }
     }
 
@@ -333,26 +478,43 @@ final class BudgetStore {
 
     func createPerson(name: String) async throws {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        try await performMutationAndRefresh {
-            _ = try await api.createPerson(CreatePersonRequest(name: trimmed))
+        try await performMutation {
+            let created = try await api.createPerson(CreatePersonRequest(name: trimmed))
+            persons.append(created)
+            invalidateMonthlyCaches()
         }
     }
 
     func updatePerson(id: Int64, name: String, username: String) async throws {
-        try await performMutationAndRefresh {
-            _ = try await api.updatePerson(
+        try await performMutation {
+            let updated = try await api.updatePerson(
                 id: id,
                 UpdatePersonRequest(
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     username: username.trimmingCharacters(in: .whitespacesAndNewlines)
                 )
             )
+            if let index = persons.firstIndex(where: { $0.id == id }) {
+                persons[index] = updated
+            } else {
+                persons.append(updated)
+            }
+            invalidateMonthlyCaches()
         }
     }
 
     func setPersonPassword(id: Int64, newPassword: String) async throws {
-        try await performMutationAndRefresh {
+        try await performMutation {
             try await api.setPersonPassword(id: id, newPassword: newPassword)
+            if let index = persons.firstIndex(where: { $0.id == id }) {
+                let existing = persons[index]
+                persons[index] = PersonResponse(
+                    id: existing.id,
+                    name: existing.name,
+                    username: existing.username,
+                    hasPassword: true
+                )
+            }
         }
     }
 
@@ -364,8 +526,8 @@ final class BudgetStore {
         startDate: String,
         endDate: String?
     ) async throws {
-        try await performMutationAndRefresh {
-            _ = try await api.createSavingsAccount(
+        try await performMutation {
+            let created = try await api.createSavingsAccount(
                 CreateSavingsAccountRequest(
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     ownerId: ownerId,
@@ -373,6 +535,7 @@ final class BudgetStore {
                     endDate: endDate
                 )
             )
+            savingsAccounts.append(created)
         }
     }
 
@@ -383,8 +546,8 @@ final class BudgetStore {
         startDate: String,
         endDate: String?
     ) async throws {
-        try await performMutationAndRefresh {
-            _ = try await api.updateSavingsAccount(
+        try await performMutation {
+            let updated = try await api.updateSavingsAccount(
                 id: id,
                 UpdateSavingsAccountRequest(
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -393,12 +556,18 @@ final class BudgetStore {
                     endDate: endDate
                 )
             )
+            if let index = savingsAccounts.firstIndex(where: { $0.id == id }) {
+                savingsAccounts[index] = updated
+            } else {
+                savingsAccounts.append(updated)
+            }
         }
     }
 
     func deleteSavingsAccount(id: Int64) async throws {
-        try await performMutationAndRefresh {
+        try await performMutation {
             try await api.deleteSavingsAccount(id: id)
+            savingsAccounts.removeAll { $0.id == id }
         }
     }
 
@@ -409,12 +578,19 @@ final class BudgetStore {
     }
 
     func importData(_ payloadData: Data) async throws {
-        try await performMutationAndRefresh {
+        try await performMutation {
             try await api.importData(payloadData)
         }
+        budgetItems = []
+        await loadAll()
     }
 
     // MARK: - Helpers
+
+    private func invalidateMonthlyCaches() {
+        summary = nil
+        costSplit = nil
+    }
 
     private func performRequest<T>(_ operation: () async throws -> T) async throws -> T {
         do {
@@ -432,8 +608,11 @@ final class BudgetStore {
         try await performRequest(operation)
     }
 
-    private func performMutationAndRefresh(_ operation: () async throws -> Void) async throws {
+    private func performBudgetItemMutation(_ operation: () async throws -> Void) async throws {
         try await performMutation(operation)
-        await loadAll()
+        invalidateMonthlyCaches()
+        if let filter = activeBudgetItemFilter {
+            await loadBudgetItems(type: filter.type, personId: filter.personId, shared: filter.shared)
+        }
     }
 }

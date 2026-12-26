@@ -7,7 +7,6 @@ package com.fairshare.repo
 
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemType
-import com.fairshare.model.Frequency
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -15,6 +14,17 @@ import java.time.LocalDate
 
 interface BudgetItemRepository : JpaRepository<BudgetItem, Long> {
     fun findByType(type: BudgetItemType): List<BudgetItem>
+
+    fun findByPersonId(personId: Long): List<BudgetItem>
+
+    fun findByPersonIsNull(): List<BudgetItem>
+
+    fun findByTypeAndPersonId(
+        type: BudgetItemType,
+        personId: Long,
+    ): List<BudgetItem>
+
+    fun findByTypeAndPersonIsNull(type: BudgetItemType): List<BudgetItem>
 
     @Query(
         """
@@ -105,6 +115,38 @@ interface BudgetItemRepository : JpaRepository<BudgetItem, Long> {
         from BudgetItem b
         where b.startDate <= :monthEnd
           and (b.endDate is null or b.endDate >= :monthStart)
+          and ((:personId is null and b.person is null) or b.person.id = :personId)
+          and b.startDate = (
+            select max(b2.startDate)
+            from BudgetItem b2
+            where b2.rootBudgetItem = b.rootBudgetItem
+              and ((:personId is null and b2.person is null) or b2.person.id = :personId)
+              and b2.startDate <= :monthEnd
+              and (b2.endDate is null or b2.endDate >= :monthStart)
+          )
+          and b.id = (
+            select max(b3.id)
+            from BudgetItem b3
+            where b3.rootBudgetItem = b.rootBudgetItem
+              and ((:personId is null and b3.person is null) or b3.person.id = :personId)
+              and b3.startDate = b.startDate
+              and b3.startDate <= :monthEnd
+              and (b3.endDate is null or b3.endDate >= :monthStart)
+          )
+        """,
+    )
+    fun findEffectiveForMonthByPerson(
+        @Param("personId") personId: Long?,
+        @Param("monthStart") monthStart: LocalDate,
+        @Param("monthEnd") monthEnd: LocalDate,
+    ): List<BudgetItem>
+
+    @Query(
+        """
+        select b
+        from BudgetItem b
+        where b.startDate <= :monthEnd
+          and (b.endDate is null or b.endDate >= :monthStart)
           and b.startDate = (
             select max(b2.startDate)
             from BudgetItem b2
@@ -182,22 +224,6 @@ interface BudgetItemRepository : JpaRepository<BudgetItem, Long> {
     )
     fun findHistoryByRootId(
         @Param("rootId") rootId: Long,
-    ): List<BudgetItem>
-
-    @Query(
-        """
-        select b
-        from BudgetItem b
-        where b.dueDate is not null
-          and b.frequency in :frequencies
-          and b.startDate <= :yearEnd
-          and (b.endDate is null or b.endDate >= :yearStart)
-        """,
-    )
-    fun findDueDateItemsForYear(
-        @Param("frequencies") frequencies: List<Frequency>,
-        @Param("yearStart") yearStart: LocalDate,
-        @Param("yearEnd") yearEnd: LocalDate,
     ): List<BudgetItem>
 
     @Query(

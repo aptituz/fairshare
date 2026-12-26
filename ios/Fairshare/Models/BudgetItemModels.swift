@@ -64,8 +64,8 @@ struct BudgetItemResponse: Codable, Equatable, Identifiable, Sendable {
     let nextDueMonth: String?
     let previousBudgetItemId: Int64?
     let rootBudgetItemId: Int64?
-    let category: CategoryResponse?
-    let person: PersonResponse?
+    let categoryId: Int64?
+    let personId: Int64?
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -83,8 +83,8 @@ struct BudgetItemResponse: Codable, Equatable, Identifiable, Sendable {
         case nextDueMonth
         case previousBudgetItemId
         case rootBudgetItemId
-        case category
-        case person
+        case categoryId
+        case personId
     }
 
     init(
@@ -103,8 +103,8 @@ struct BudgetItemResponse: Codable, Equatable, Identifiable, Sendable {
         nextDueMonth: String? = nil,
         previousBudgetItemId: Int64? = nil,
         rootBudgetItemId: Int64? = nil,
-        category: CategoryResponse? = nil,
-        person: PersonResponse? = nil
+        categoryId: Int64? = nil,
+        personId: Int64? = nil
     ) {
         self.id = id
         self.name = name
@@ -121,8 +121,8 @@ struct BudgetItemResponse: Codable, Equatable, Identifiable, Sendable {
         self.nextDueMonth = nextDueMonth
         self.previousBudgetItemId = previousBudgetItemId
         self.rootBudgetItemId = rootBudgetItemId
-        self.category = category
-        self.person = person
+        self.categoryId = categoryId
+        self.personId = personId
     }
 
     init(from decoder: Decoder) throws {
@@ -142,8 +142,8 @@ struct BudgetItemResponse: Codable, Equatable, Identifiable, Sendable {
         self.nextDueMonth = try container.decodeIfPresent(String.self, forKey: .nextDueMonth)
         self.previousBudgetItemId = try container.decodeIfPresent(Int64.self, forKey: .previousBudgetItemId)
         self.rootBudgetItemId = try container.decodeIfPresent(Int64.self, forKey: .rootBudgetItemId)
-        self.category = try container.decodeIfPresent(CategoryResponse.self, forKey: .category)
-        self.person = try container.decodeIfPresent(PersonResponse.self, forKey: .person)
+        self.categoryId = try container.decodeIfPresent(Int64.self, forKey: .categoryId)
+        self.personId = try container.decodeIfPresent(Int64.self, forKey: .personId)
     }
 
     var hasDueDates: Bool {
@@ -159,37 +159,23 @@ struct BudgetItemResponse: Codable, Equatable, Identifiable, Sendable {
 
 struct BudgetItemHistoryEntryResponse: Codable, Equatable, Identifiable, Sendable {
     let id: Int64?
-    let name: String
     let amount: Decimal
-    let type: BudgetItemType
     let frequency: BudgetFrequency
-    let planned: Bool
-    let categoryCorrection: Bool
     let startDate: String
     let endDate: String?
-    let dueDate: String?
-    let previousBudgetItemId: Int64?
     let rootBudgetItemId: Int64?
-    let category: CategoryResponse?
-    let person: PersonResponse?
+    let personId: Int64?
     let isSuspension: Bool
     let suspensionId: Int64?
 
     private enum CodingKeys: String, CodingKey {
         case id
-        case name
         case amount
-        case type
         case frequency
-        case planned
-        case categoryCorrection
         case startDate
         case endDate
-        case dueDate
-        case previousBudgetItemId
         case rootBudgetItemId
-        case category
-        case person
+        case personId
         case isSuspension
         case suspension
         case suspensionId
@@ -198,19 +184,12 @@ struct BudgetItemHistoryEntryResponse: Codable, Equatable, Identifiable, Sendabl
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decodeIfPresent(Int64.self, forKey: .id)
-        self.name = try container.decode(String.self, forKey: .name)
         self.amount = try container.decode(Decimal.self, forKey: .amount)
-        self.type = try container.decode(BudgetItemType.self, forKey: .type)
         self.frequency = try container.decode(BudgetFrequency.self, forKey: .frequency)
-        self.planned = try container.decodeIfPresent(Bool.self, forKey: .planned) ?? true
-        self.categoryCorrection = try container.decodeIfPresent(Bool.self, forKey: .categoryCorrection) ?? false
         self.startDate = try container.decode(String.self, forKey: .startDate)
         self.endDate = try container.decodeIfPresent(String.self, forKey: .endDate)
-        self.dueDate = try container.decodeIfPresent(String.self, forKey: .dueDate)
-        self.previousBudgetItemId = try container.decodeIfPresent(Int64.self, forKey: .previousBudgetItemId)
         self.rootBudgetItemId = try container.decodeIfPresent(Int64.self, forKey: .rootBudgetItemId)
-        self.category = try container.decodeIfPresent(CategoryResponse.self, forKey: .category)
-        self.person = try container.decodeIfPresent(PersonResponse.self, forKey: .person)
+        self.personId = try container.decodeIfPresent(Int64.self, forKey: .personId)
         if let value = try container.decodeIfPresent(Bool.self, forKey: .isSuspension) {
             self.isSuspension = value
         } else if let value = try container.decodeIfPresent(Bool.self, forKey: .suspension) {
@@ -224,19 +203,12 @@ struct BudgetItemHistoryEntryResponse: Codable, Equatable, Identifiable, Sendabl
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(id, forKey: .id)
-        try container.encode(name, forKey: .name)
         try container.encode(amount, forKey: .amount)
-        try container.encode(type, forKey: .type)
         try container.encode(frequency, forKey: .frequency)
-        try container.encode(planned, forKey: .planned)
-        try container.encode(categoryCorrection, forKey: .categoryCorrection)
         try container.encode(startDate, forKey: .startDate)
         try container.encodeIfPresent(endDate, forKey: .endDate)
-        try container.encodeIfPresent(dueDate, forKey: .dueDate)
-        try container.encodeIfPresent(previousBudgetItemId, forKey: .previousBudgetItemId)
         try container.encodeIfPresent(rootBudgetItemId, forKey: .rootBudgetItemId)
-        try container.encodeIfPresent(category, forKey: .category)
-        try container.encodeIfPresent(person, forKey: .person)
+        try container.encodeIfPresent(personId, forKey: .personId)
         try container.encode(isSuspension, forKey: .isSuspension)
         try container.encodeIfPresent(suspensionId, forKey: .suspensionId)
     }
@@ -259,15 +231,6 @@ struct BudgetItemHistoryEntryResponse: Codable, Equatable, Identifiable, Sendabl
 
 struct BudgetItemDueDatesResponse: Codable, Equatable, Sendable {
     let budgetItemId: Int64
-    let name: String
-    let amount: Decimal
-    let type: BudgetItemType
-    let frequency: BudgetFrequency
-    let dueDate: String
-    let startDate: String
-    let endDate: String?
-    let category: CategoryResponse?
-    let person: PersonResponse?
     let dueDates: [String]
 }
 
