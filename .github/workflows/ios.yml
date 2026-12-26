@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build-and-test-ios:
-    runs-on: macos-15
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: ios
@@ -32,13 +32,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Verify iOS SDK
         run: |
-          LATEST_XCODE=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -n 1)
-          if [ -n "$LATEST_XCODE" ]; then
-            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
-          fi
           xcodebuild -version
+          sdk_version=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk_version"
+          if [[ ${sdk_version%%.*} -lt 27 ]]; then
+            echo "::error::App Store Connect requires iOS SDK 27 or later starting April 2027."
+            exit 1
+          fi
 
       - name: Install XcodeGen and SwiftLint
         run: |
@@ -130,7 +132,7 @@ jobs:
   archive-and-sign-ios:
     needs: build-and-test-ios
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: macos-15
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: ios
@@ -138,13 +140,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Verify iOS SDK
         run: |
-          LATEST_XCODE=$(ls -d /Applications/Xcode_*.app /Applications/Xcode.app 2>/dev/null | sort -V | tail -n 1)
-          if [ -n "$LATEST_XCODE" ]; then
-            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
-          fi
           xcodebuild -version
+          sdk_version=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk_version"
+          if [[ ${sdk_version%%.*} -lt 27 ]]; then
+            echo "::error::App Store Connect requires iOS SDK 27 or later starting April 2027."
+            exit 1
+          fi
 
       - name: Install XcodeGen and generate project
         run: |
