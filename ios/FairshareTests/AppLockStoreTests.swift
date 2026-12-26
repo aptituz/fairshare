@@ -90,7 +90,6 @@ final class AppLockStoreTests: XCTestCase {
         XCTAssertEqual(field.text, "123,45")
     }
 
-
     private func makeDefaults() -> UserDefaults {
         let suiteName = "com.fairshare.tests.applock.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
