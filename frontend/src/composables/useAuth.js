@@ -98,11 +98,12 @@ export const useAuth = () => {
     loading.value = true;
     error.value = "";
     try {
-      await requestJson("/api/auth/change-password", {
+      const response = await requestJson("/api/auth/change-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword })
       });
+      setToken(response.token);
       return true;
     } catch (err) {
       error.value = err?.message || "Passwort konnte nicht geaendert werden.";

@@ -95,7 +95,11 @@ class AuthController(
     @Operation(summary = "Change the current user's password")
     fun changePassword(
         @RequestBody request: ChangePasswordRequest,
-    ) {
-        authService.changePassword(request)
+        httpRequest: HttpServletRequest,
+        httpResponse: HttpServletResponse,
+    ): AuthResponse {
+        val session = authService.changePassword(request)
+        refreshTokenCookieService.writeRefreshToken(httpRequest, httpResponse, session.refreshToken)
+        return AuthResponse(token = session.accessToken)
     }
 }

@@ -100,7 +100,7 @@ class AuthService(
         )
     }
 
-    fun changePassword(request: ChangePasswordRequest) {
+    fun changePassword(request: ChangePasswordRequest): AuthSessionTokens {
         val username = resolveAuthenticatedUsername()
         val person =
             personRepository.findByUsername(username)
@@ -119,6 +119,7 @@ class AuthService(
         person.tokenVersion += 1
         personRepository.save(person)
         refreshTokenService.revokeAllForPerson(person.id ?: throw BadRequestException("User id missing"))
+        return issueSessionTokens(person)
     }
 
     private fun resolveAuthenticatedUsername(): String {
