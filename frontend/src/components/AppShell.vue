@@ -12,7 +12,7 @@ SPDX-License-Identifier: GPL-3.0-only
       width="280"
     >
       <div v-if="mdAndUp" class="px-4 py-4 d-flex align-center">
-        <v-img :src="logo" alt="Fairshare" max-height="80" max-width="248" contain class="w-100" />
+        <v-img :src="logo" alt="Fairshare" max-height="80" max-width="248" contain class="app-logo w-100" />
       </div>
       <v-divider class="my-2" />
       <div class="px-4 pb-4" />
@@ -99,6 +99,7 @@ SPDX-License-Identifier: GPL-3.0-only
           :src="logo"
           alt="Fairshare"
           height="48"
+          class="app-logo"
           max-width="200"
           contain
         />
@@ -236,3 +237,11 @@ const submitPasswordChange = async () => {
   }
 };
 </script>
+
+<style scoped>
+.app-logo {
+  /* Bring the PNG's off-white background to white before blending with the surface. */
+  filter: brightness(1.02);
+  mix-blend-mode: multiply;
+}
+</style>
