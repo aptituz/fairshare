@@ -22,4 +22,6 @@ interface ClassificationRuleRepository : JpaRepository<ClassificationRule, Long>
         matchType: RuleMatchType,
         matchValue: String,
     ): ClassificationRule?
+
+    fun existsByBankAccountIdAndBudgetItemIdIsNotNull(bankAccountId: Long): Boolean
 }

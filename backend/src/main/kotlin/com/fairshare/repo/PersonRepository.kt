@@ -9,8 +9,6 @@ import com.fairshare.model.Person
 import org.springframework.data.jpa.repository.JpaRepository
 
 interface PersonRepository : JpaRepository<Person, Long> {
-    fun existsByIban(iban: String): Boolean
-
     fun existsByUsername(username: String): Boolean
 
     fun existsByUsernameAndIdNot(

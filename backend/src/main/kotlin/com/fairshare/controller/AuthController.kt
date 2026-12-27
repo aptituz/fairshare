@@ -101,7 +101,14 @@ class AuthController(
         response.addHeader("Vary", BankAccountCapability.HEADER)
         if (BankAccountCapability.offered(request)) {
             response.setHeader(BankAccountCapability.HEADER, BankAccountCapability.TOKEN)
-            response.addHeader("Access-Control-Expose-Headers", "${BankAccountCapability.HEADER}, Link")
+            val existing =
+                response
+                    .getHeaders("Access-Control-Expose-Headers")
+                    .flatMap { it.split(',') }
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+            val exposed = (existing + listOf(BankAccountCapability.HEADER, "Link")).distinct().joinToString(", ")
+            response.setHeader("Access-Control-Expose-Headers", exposed)
             response.addHeader("Link", "<${request.contextPath}/api/bank-accounts>; rel=\"collection\"; title=\"bank-accounts.v1\"")
         }
         return user

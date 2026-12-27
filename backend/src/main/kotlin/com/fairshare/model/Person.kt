@@ -28,6 +28,4 @@ class Person(
     var passwordSalt: String? = null,
     @Column(name = "token_version", nullable = false)
     var tokenVersion: Long = 0,
-    @Column(length = 34, unique = true)
-    var iban: String? = null,
 )

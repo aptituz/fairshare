@@ -7,17 +7,16 @@ package com.fairshare.service
 
 import com.fairshare.dto.BankAccountRequest
 import com.fairshare.dto.BankAccountResponse
-import com.fairshare.dto.PersonIban
 import com.fairshare.exception.BadRequestException
 import com.fairshare.exception.ConflictException
 import com.fairshare.exception.NotFoundException
 import com.fairshare.mapper.toBankResponse
 import com.fairshare.model.BankAccount
 import com.fairshare.repo.BankAccountRepository
+import com.fairshare.repo.ClassificationRuleRepository
 import com.fairshare.repo.PersonRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -25,34 +24,13 @@ import org.springframework.transaction.annotation.Transactional
 class BankAccountService(
     private val accounts: BankAccountRepository,
     private val persons: PersonRepository,
+    private val rules: ClassificationRuleRepository,
 ) {
     @Transactional(readOnly = true)
     fun list(): List<BankAccountResponse> = accounts.findAll().map { it.toBankResponse() }
 
-    private fun person(id: Long) = persons.findById(id).orElseThrow { NotFoundException("Person not found") }
-
-    @Transactional(readOnly = true)
-    fun personIban(id: Long) = PersonIban(person(id).iban)
-
-    // Cross-table IBAN checks must also hold when personal and bank accounts change concurrently.
-    @Transactional(isolation = Isolation.SERIALIZABLE)
-    fun setPersonIban(
-        id: Long,
-        request: PersonIban,
-    ): PersonIban {
-        val person = person(id)
-        val iban = Iban.normalize(request.iban)
-        if (iban != null && iban != person.iban && (accounts.findByIban(iban) != null || persons.existsByIban(iban))) {
-            throw ConflictException("This IBAN is already in use")
-        }
-        person.iban = iban
-        return PersonIban(persons.saveAndFlush(person).iban)
-    }
-
-    @Transactional(isolation = Isolation.SERIALIZABLE)
     fun create(request: BankAccountRequest) = save(BankAccount(name = ""), request)
 
-    @Transactional(isolation = Isolation.SERIALIZABLE)
     fun update(
         id: Long,
         request: BankAccountRequest,
@@ -78,10 +56,14 @@ class BankAccountService(
             throw BadRequestException("End date must be after start date")
         }
         val iban = Iban.normalize(request.iban)
-        if (iban != null && iban != account.iban && (accounts.findByIban(iban) != null || persons.existsByIban(iban))) {
+        if (iban != null && iban != account.iban && accounts.findByIban(iban) != null) {
             throw ConflictException("This IBAN is already in use")
         }
         val owner = request.ownerId?.let { persons.findById(it).orElseThrow { NotFoundException("Person $it not found") } }
+        val existingId = account.id
+        if (existingId != null && account.owner?.id != owner?.id && rules.existsByBankAccountIdAndBudgetItemIdIsNotNull(existingId)) {
+            throw ConflictException("Cannot change account owner while budget item classification rules exist")
+        }
         account.name = name
         account.owner = owner
         account.startDate = request.startDate

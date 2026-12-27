@@ -55,12 +55,13 @@ class BankAccountIntegrationTest(
         mvc
             .get("/api/auth/me") {
                 header("Authorization", auth)
+                header("Origin", "http://localhost:5173")
                 header(capability, "other, $token ")
             }.andExpect {
                 status { isOk() }
                 header { string(capability, token) }
                 header { exists("Link") }
-                header { string("Access-Control-Expose-Headers", "$capability, Link") }
+                header { string("Access-Control-Expose-Headers", "X-Request-ID, ETag, $capability, Link") }
             }
         mvc.get(endpoint) { header("Authorization", auth) }.andExpect { status { isNotFound() } }
         mvc
@@ -85,18 +86,24 @@ class BankAccountIntegrationTest(
                 jsonPath("$.iban") { value("DE09000000000000000001") }
                 header { string("Cache-Control", "no-store") }
             }
-        mvc.get("/api/data/export") { header("Authorization", auth) }.andExpect {
-            status { isOk() }
-            jsonPath("$.savingsAccounts[0].iban") { doesNotExist() }
-        }
-        mvc
-            .get("/api/data/export") {
-                header("Authorization", auth)
-                header(capability, token)
-            }.andExpect {
-                status { isOk() }
-                jsonPath("$.savingsAccounts[0].iban") { value("DE09000000000000000001") }
-            }
+        val legacyExport =
+            mvc
+                .get("/api/data/export") { header("Authorization", auth) }
+                .andExpect {
+                    status { isOk() }
+                    jsonPath("$.savingsAccounts[0].iban") { doesNotExist() }
+                }.andReturn()
+        assertEquals(true, legacyExport.response.getHeaders("Vary").contains(capability))
+        val optedInExport =
+            mvc
+                .get("/api/data/export") {
+                    header("Authorization", auth)
+                    header(capability, token)
+                }.andExpect {
+                    status { isOk() }
+                    jsonPath("$.savingsAccounts[0].iban") { value("DE09000000000000000001") }
+                }.andReturn()
+        assertEquals(true, optedInExport.response.getHeaders("Vary").contains(capability))
         val id = db.queryForObject("SELECT id FROM bank_accounts", Long::class.java)
         mvc.get(legacy) { header("Authorization", auth) }.andExpect {
             status { isOk() }
@@ -181,32 +188,27 @@ class BankAccountIntegrationTest(
     }
 
     @Test
-    fun `personal account IBAN is opt in and unique across destinations`() {
+    fun `persons hold IBANs via bank accounts and not separately on persons`() {
         val person = persons.findAll().first()
-        val path = "/api/persons/" + person.id + "/iban"
-        val payload = """{"iban":"de09 0000 0000 0000 0000 01"}"""
+        val personalAccount =
+            """{"name":"Girokonto","ownerId":${person.id},"startDate":"2026-01-01","iban":"de09 0000 0000 0000 0000 01"}"""
         mvc
-            .put(path) {
-                header("Authorization", auth)
-                contentType = MediaType.APPLICATION_JSON
-                content = payload
-            }.andExpect { status { isNotFound() } }
-
-        fun setIban(input: String) =
-            mvc.put(path) {
+            .post(endpoint) {
                 header("Authorization", auth)
                 header(capability, token)
                 contentType = MediaType.APPLICATION_JSON
-                content = input
+                content = personalAccount
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.ownerId") { value(person.id!!.toInt()) }
+                jsonPath("$.iban") { value("DE09000000000000000001") }
             }
-        setIban("""{"iban":"invalid"}""").andExpect { status { isBadRequest() } }
-        setIban(payload).andExpect { status { isOk() } }
+        mvc.get("/api/persons") { header("Authorization", auth) }.andExpect { jsonPath("$[*].iban") { isEmpty() } }
         mvc
-            .get(path) {
+            .get("/api/persons/${person.id}/iban") {
                 header("Authorization", auth)
                 header(capability, token)
-            }.andExpect { jsonPath("$.iban") { value("DE09000000000000000001") } }
-        mvc.get("/api/persons") { header("Authorization", auth) }.andExpect { jsonPath("$[*].iban") { isEmpty() } }
+            }.andExpect { status { isNotFound() } }
         mvc
             .post(endpoint) {
                 header("Authorization", auth)
@@ -214,9 +216,6 @@ class BankAccountIntegrationTest(
                 contentType = MediaType.APPLICATION_JSON
                 content = withIban
             }.andExpect { status { isConflict() } }
-        setIban("""{"iban":null}""").andExpect { status { isOk() } }
-        assertEquals(null, db.queryForObject("SELECT iban FROM persons WHERE id=?", String::class.java, person.id))
-        assertEquals(person.name, db.queryForObject("SELECT name FROM persons WHERE id=?", String::class.java, person.id))
     }
 
     @Test
@@ -319,18 +318,25 @@ class BankAccountIntegrationTest(
         val restoredCategory = db.queryForObject("SELECT min(id) FROM categories WHERE type='EXPENSE'", Long::class.java)
         post("$endpoint/$restored/classification-rules/preview", input)
             .andExpect { jsonPath("$.categoryId") { value(restoredCategory!!.toInt()) } }
+
+        db.update(
+            "INSERT INTO bank_transactions (bank_account_id,booking_date,amount,currency) VALUES (?, DATE '2026-01-01', -10.00, 'EUR')",
+            restored,
+        )
+        post("/api/data/import", backup).andExpect { status { isConflict() } }
     }
 
     @Test
-    fun `budget item rules respect ownership and signed amount`() {
+    fun `budget item rules respect ownership, owner changes and signed amount`() {
         db.update("INSERT INTO bank_accounts (name,start_date) VALUES ('Test',DATE '2025-01-01')")
         val account = db.queryForObject("SELECT id FROM bank_accounts", Long::class.java)
+        val personId = persons.findAll().first().id
         val path = "$endpoint/$account/classification-rules"
         db.update(
             """INSERT INTO budget_items (name,amount,type,frequency,planned,category_correction,start_date,person_id)
                 VALUES ('Shared',10,'EXPENSE','MONTHLY',true,false,DATE '2025-01-01',null),
                        ('Private',10,'EXPENSE','MONTHLY',true,false,DATE '2025-01-01',?)""",
-            persons.findAll().first().id,
+            personId,
         )
 
         fun create(
@@ -346,5 +352,12 @@ class BankAccountIntegrationTest(
         create("Private", -10).andExpect { status { isBadRequest() } }
         create("Shared", 10).andExpect { status { isBadRequest() } }
         create("Shared", -10).andExpect { status { isCreated() } }
+        mvc
+            .put("$endpoint/$account") {
+                header("Authorization", auth)
+                header(capability, token)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"name":"Test","ownerId":$personId,"startDate":"2025-01-01"}"""
+            }.andExpect { status { isConflict() } }
     }
 }

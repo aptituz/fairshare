@@ -27,7 +27,6 @@ data class PersonExport(
     val username: String,
     val passwordHash: String? = null,
     val passwordSalt: String? = null,
-    val iban: String? = null,
 )
 
 data class CategoryExport(

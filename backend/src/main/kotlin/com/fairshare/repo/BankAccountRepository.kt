@@ -14,6 +14,9 @@ import java.time.LocalDate
 interface BankAccountRepository : JpaRepository<BankAccount, Long> {
     fun findByIban(iban: String): BankAccount?
 
+    @Query(value = "SELECT COUNT(*) FROM bank_transactions", nativeQuery = true)
+    fun countBankTransactions(): Long
+
     @Query(
         """
         select a.id
