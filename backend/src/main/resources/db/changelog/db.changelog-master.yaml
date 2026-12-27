@@ -755,7 +755,7 @@ databaseChangeLog:
               - column: { name: business_type, type: VARCHAR(100) }
               - column:
                   name: category_id
-                  type: BIGINT
+                  type: INTEGER
                   constraints: { foreignKeyName: fk_transactions_category, references: "categories(id)" }
               - column:
                   name: budget_item_id
@@ -794,7 +794,7 @@ databaseChangeLog:
                   constraints: { nullable: false }
               - column:
                   name: category_id
-                  type: BIGINT
+                  type: INTEGER
                   constraints: { foreignKeyName: fk_rules_category, references: "categories(id)" }
               - column:
                   name: budget_item_id
