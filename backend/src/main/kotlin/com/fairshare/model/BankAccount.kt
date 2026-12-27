@@ -14,11 +14,13 @@ import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
+import org.hibernate.annotations.DynamicUpdate
 import java.time.LocalDate
 
 @Entity
-@Table(name = "savings_accounts")
-class SavingsAccount(
+@DynamicUpdate
+@Table(name = "bank_accounts")
+class BankAccount(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null,
@@ -30,4 +32,6 @@ class SavingsAccount(
     var startDate: LocalDate? = null,
     @Column(name = "end_date")
     var endDate: LocalDate? = null,
+    @Column(length = 34, unique = true)
+    var iban: String? = null,
 )

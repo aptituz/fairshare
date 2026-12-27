@@ -5,6 +5,7 @@
 
 package com.fairshare.controller
 
+import com.fairshare.config.BankAccountCapability
 import com.fairshare.dto.AuthRequest
 import com.fairshare.dto.AuthResponse
 import com.fairshare.dto.AuthStatusResponse
@@ -88,8 +89,30 @@ class AuthController(
     }
 
     @GetMapping("/me")
-    @Operation(summary = "Get the current authenticated user")
-    fun me(): AuthUserResponse = authService.currentUser()
+    @Operation(
+        summary = "Get the current authenticated user",
+        description = "Offer Fairshare-Capabilities: bank-accounts.v1 to discover the bank account API.",
+    )
+    fun me(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): AuthUserResponse {
+        val user = authService.currentUser()
+        response.addHeader("Vary", BankAccountCapability.HEADER)
+        if (BankAccountCapability.offered(request)) {
+            response.setHeader(BankAccountCapability.HEADER, BankAccountCapability.TOKEN)
+            val existing =
+                response
+                    .getHeaders("Access-Control-Expose-Headers")
+                    .flatMap { it.split(',') }
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+            val exposed = (existing + listOf(BankAccountCapability.HEADER, "Link")).distinct().joinToString(", ")
+            response.setHeader("Access-Control-Expose-Headers", exposed)
+            response.addHeader("Link", "<${request.contextPath}/api/bank-accounts>; rel=\"collection\"; title=\"bank-accounts.v1\"")
+        }
+        return user
+    }
 
     @PostMapping("/change-password")
     @Operation(summary = "Change the current user's password")

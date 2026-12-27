@@ -5,46 +5,62 @@
 
 package com.fairshare.service
 
+import com.fairshare.dto.ClassificationRuleRequest
 import com.fairshare.dto.DataExportPayload
 import com.fairshare.exception.BadRequestException
+import com.fairshare.exception.ConflictException
+import com.fairshare.mapper.ClassificationRuleMapper
 import com.fairshare.mapper.toExport
+import com.fairshare.model.BankAccount
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemSuspension
 import com.fairshare.model.Category
 import com.fairshare.model.Person
-import com.fairshare.model.SavingsAccount
 import com.fairshare.model.SavingsAccountBalance
+import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.BudgetItemRepository
 import com.fairshare.repo.BudgetItemSuspensionRepository
 import com.fairshare.repo.CategoryRepository
+import com.fairshare.repo.ClassificationRuleRepository
 import com.fairshare.repo.PersonRepository
 import com.fairshare.repo.SavingsAccountBalanceRepository
-import com.fairshare.repo.SavingsAccountRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
 class DataTransferService(
+    private val ruleRepository: ClassificationRuleRepository,
+    private val ruleMapper: ClassificationRuleMapper,
+    private val ruleService: ClassificationRuleService,
     private val personRepository: PersonRepository,
     private val categoryRepository: CategoryRepository,
     private val budgetItemRepository: BudgetItemRepository,
     private val budgetItemSuspensionRepository: BudgetItemSuspensionRepository,
-    private val savingsAccountRepository: SavingsAccountRepository,
+    private val savingsAccountRepository: BankAccountRepository,
     private val savingsAccountBalanceRepository: SavingsAccountBalanceRepository,
 ) {
-    fun exportData(): DataExportPayload =
+    @Transactional(readOnly = true)
+    fun exportData(includeIban: Boolean = false): DataExportPayload =
         DataExportPayload(
+            classificationRules = if (includeIban) ruleRepository.findAll().sortedBy { it.id }.map(ruleMapper::response) else null,
             persons = personRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             categories = categoryRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             budgetItems = budgetItemRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             budgetItemSuspensions = budgetItemSuspensionRepository.findAll().sortedBy { it.id }.map { it.toExport() },
-            savingsAccounts = savingsAccountRepository.findAll().sortedBy { it.id }.map { it.toExport() },
+            savingsAccounts = savingsAccountRepository.findAll().sortedBy { it.id }.map { it.toExport(includeIban) },
             savingsAccountBalances = savingsAccountBalanceRepository.findAll().sortedBy { it.id }.map { it.toExport() },
         )
 
     @Transactional
     fun importData(payload: DataExportPayload) {
         validatePayload(payload)
+        if (savingsAccountRepository.countBankTransactions() > 0) {
+            throw ConflictException("This backup omits existing bank transactions")
+        }
+        if (payload.classificationRules == null && ruleRepository.count() > 0) {
+            throw ConflictException("This backup omits existing classification rules")
+        }
+        ruleRepository.deleteAllInBatch()
 
         savingsAccountBalanceRepository.deleteAllInBatch()
         budgetItemSuspensionRepository.deleteAllInBatch()
@@ -127,14 +143,25 @@ class DataTransferService(
                 val owner = export.ownerPersonId?.let { personsById[it] }
                 export.id to
                     savingsAccountRepository.save(
-                        SavingsAccount(
+                        BankAccount(
                             name = export.name,
                             owner = owner,
+                            iban = Iban.normalize(export.iban),
                             startDate = export.startDate,
                             endDate = export.endDate,
                         ),
                     )
             }
+
+        payload.classificationRules?.forEach { rule ->
+            val accountId = accountsById[rule.bankAccountId]?.id ?: throw BadRequestException("Unknown rule account")
+            val categoryId = rule.categoryId?.let { categoriesById[it]?.id ?: throw BadRequestException("Unknown rule category") }
+            val itemId = rule.budgetItemId?.let { budgetItemsById[it]?.id ?: throw BadRequestException("Unknown rule budget item") }
+            ruleService.save(
+                accountId,
+                ClassificationRuleRequest(rule.matchType, rule.matchValue, rule.amount, rule.currency, categoryId, itemId, rule.ignored),
+            )
+        }
 
         payload.savingsAccountBalances.forEach { export ->
             val account = accountsById.getValue(export.savingsAccountId)
@@ -182,9 +209,27 @@ class DataTransferService(
             }
         }
 
+        val ibans = mutableSetOf<String>()
         payload.savingsAccounts.forEach { account ->
+            val iban = Iban.normalize(account.iban)
+            if (iban != null && !ibans.add(iban)) throw BadRequestException("Duplicate account IBAN")
             if (account.ownerPersonId != null && account.ownerPersonId !in personIds) {
                 throw BadRequestException("Unknown person id ${account.ownerPersonId} in savings accounts.")
+            }
+        }
+
+        payload.classificationRules?.let { rules ->
+            validateUniqueIds(rules.map { it.id }, "classificationRules")
+            rules.forEach { rule ->
+                if (rule.bankAccountId !in savingsAccountIds) {
+                    throw BadRequestException("Unknown bank account id ${rule.bankAccountId} in classification rules.")
+                }
+                if (rule.categoryId != null && rule.categoryId !in categoryIds) {
+                    throw BadRequestException("Unknown category id ${rule.categoryId} in classification rules.")
+                }
+                if (rule.budgetItemId != null && rule.budgetItemId !in budgetItemIds) {
+                    throw BadRequestException("Unknown budget item id ${rule.budgetItemId} in classification rules.")
+                }
             }
         }
 

@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.core.Ordered
 import org.springframework.web.filter.ShallowEtagHeaderFilter
 import org.springframework.web.servlet.config.annotation.CorsRegistry
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 @Configuration
@@ -19,6 +20,10 @@ class WebConfig(
     @Value("\${fairshare.cors.allowed-origins:http://localhost:5173}")
     private val allowedOriginsValue: String,
 ) : WebMvcConfigurer {
+    override fun addInterceptors(registry: InterceptorRegistry) {
+        registry.addInterceptor(BankAccountCapability).addPathPatterns("/api/bank-accounts", "/api/bank-accounts/**")
+    }
+
     override fun addCorsMappings(registry: CorsRegistry) {
         val allowedOrigins =
             allowedOriginsValue

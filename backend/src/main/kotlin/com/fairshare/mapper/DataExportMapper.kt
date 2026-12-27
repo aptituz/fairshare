@@ -11,11 +11,11 @@ import com.fairshare.dto.CategoryExport
 import com.fairshare.dto.PersonExport
 import com.fairshare.dto.SavingsAccountBalanceExport
 import com.fairshare.dto.SavingsAccountExport
+import com.fairshare.model.BankAccount
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemSuspension
 import com.fairshare.model.Category
 import com.fairshare.model.Person
-import com.fairshare.model.SavingsAccount
 import com.fairshare.model.SavingsAccountBalance
 
 fun Person.toExport(): PersonExport =
@@ -61,11 +61,12 @@ fun BudgetItemSuspension.toExport(): BudgetItemSuspensionExport =
         endDate = endDate,
     )
 
-fun SavingsAccount.toExport(): SavingsAccountExport =
+fun BankAccount.toExport(includeIban: Boolean): SavingsAccountExport =
     SavingsAccountExport(
         id = requireNotNull(id),
         name = name,
         ownerPersonId = owner?.id,
+        iban = iban.takeIf { includeIban },
         startDate = startDate,
         endDate = endDate,
     )

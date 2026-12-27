@@ -12,10 +12,10 @@ import com.fairshare.dto.SavingsAccountBalanceResponse
 import com.fairshare.exception.BadRequestException
 import com.fairshare.exception.NotFoundException
 import com.fairshare.mapper.toResponse
-import com.fairshare.model.SavingsAccount
+import com.fairshare.model.BankAccount
 import com.fairshare.model.SavingsAccountBalance
+import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.SavingsAccountBalanceRepository
-import com.fairshare.repo.SavingsAccountRepository
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -23,7 +23,7 @@ import java.time.YearMonth
 
 @Service
 class SavingsAccountBalanceService(
-    private val savingsAccountRepository: SavingsAccountRepository,
+    private val savingsAccountRepository: BankAccountRepository,
     private val savingsAccountBalanceRepository: SavingsAccountBalanceRepository,
     private val budgetService: BudgetService,
 ) {
@@ -111,7 +111,7 @@ class SavingsAccountBalanceService(
         }
 
     private fun saveBalance(
-        account: SavingsAccount,
+        account: BankAccount,
         balanceDate: LocalDate,
         amount: BigDecimal,
     ): SavingsAccountBalance {

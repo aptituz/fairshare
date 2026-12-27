@@ -25,7 +25,7 @@ class SavingsAccountBalance(
     var id: Long? = null,
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "savings_account_id", nullable = false)
-    var savingsAccount: SavingsAccount,
+    var savingsAccount: BankAccount,
     @Column(name = "balance_date", nullable = false)
     var balanceDate: LocalDate,
     @Column(name = "balance_amount", nullable = false, precision = 14, scale = 2)

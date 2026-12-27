@@ -7,10 +7,10 @@ package com.fairshare.service
 
 import com.fairshare.dto.CreateSavingsAccountBalanceRequest
 import com.fairshare.dto.UpdateSavingsAccountRequest
+import com.fairshare.model.BankAccount
 import com.fairshare.model.Person
-import com.fairshare.model.SavingsAccount
+import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.PersonRepository
-import com.fairshare.repo.SavingsAccountRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -33,15 +33,15 @@ class SavingsAccountServiceIntegrationTest(
     @Autowired private val service: SavingsAccountService,
     @Autowired private val balanceService: SavingsAccountBalanceService,
     @Autowired private val dataTransferService: DataTransferService,
-    @Autowired private val accountRepository: SavingsAccountRepository,
+    @Autowired private val accountRepository: BankAccountRepository,
     @Autowired private val personRepository: PersonRepository,
 ) {
     @Test
     fun `account and balance operations map relations without a caller transaction`() {
         // Repository saves finish before list, so the owner must be loaded in a new session.
         val owner = personRepository.save(Person(name = "Alex", username = "alex"))
-        val owned = accountRepository.save(SavingsAccount(name = "Personal", owner = owner))
-        val shared = accountRepository.save(SavingsAccount(name = "Shared"))
+        val owned = accountRepository.save(BankAccount(name = "Personal", owner = owner))
+        val shared = accountRepository.save(BankAccount(name = "Shared"))
 
         try {
             val responses = service.list().associateBy { it.id }
