@@ -8,18 +8,18 @@ package com.fairshare.service
 import com.fairshare.dto.DataExportPayload
 import com.fairshare.exception.BadRequestException
 import com.fairshare.mapper.toExport
+import com.fairshare.model.BankAccount
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemSuspension
 import com.fairshare.model.Category
 import com.fairshare.model.Person
-import com.fairshare.model.SavingsAccount
 import com.fairshare.model.SavingsAccountBalance
+import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.BudgetItemRepository
 import com.fairshare.repo.BudgetItemSuspensionRepository
 import com.fairshare.repo.CategoryRepository
 import com.fairshare.repo.PersonRepository
 import com.fairshare.repo.SavingsAccountBalanceRepository
-import com.fairshare.repo.SavingsAccountRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -29,16 +29,16 @@ class DataTransferService(
     private val categoryRepository: CategoryRepository,
     private val budgetItemRepository: BudgetItemRepository,
     private val budgetItemSuspensionRepository: BudgetItemSuspensionRepository,
-    private val savingsAccountRepository: SavingsAccountRepository,
+    private val savingsAccountRepository: BankAccountRepository,
     private val savingsAccountBalanceRepository: SavingsAccountBalanceRepository,
 ) {
-    fun exportData(): DataExportPayload =
+    fun exportData(includeIban: Boolean = false): DataExportPayload =
         DataExportPayload(
             persons = personRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             categories = categoryRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             budgetItems = budgetItemRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             budgetItemSuspensions = budgetItemSuspensionRepository.findAll().sortedBy { it.id }.map { it.toExport() },
-            savingsAccounts = savingsAccountRepository.findAll().sortedBy { it.id }.map { it.toExport() },
+            savingsAccounts = savingsAccountRepository.findAll().sortedBy { it.id }.map { it.toExport(includeIban) },
             savingsAccountBalances = savingsAccountBalanceRepository.findAll().sortedBy { it.id }.map { it.toExport() },
         )
 
@@ -127,9 +127,10 @@ class DataTransferService(
                 val owner = export.ownerPersonId?.let { personsById[it] }
                 export.id to
                     savingsAccountRepository.save(
-                        SavingsAccount(
+                        BankAccount(
                             name = export.name,
                             owner = owner,
+                            iban = Iban.normalize(export.iban),
                             startDate = export.startDate,
                             endDate = export.endDate,
                         ),
@@ -182,7 +183,10 @@ class DataTransferService(
             }
         }
 
+        val ibans = mutableSetOf<String>()
         payload.savingsAccounts.forEach { account ->
+            val iban = Iban.normalize(account.iban)
+            if (iban != null && !ibans.add(iban)) throw BadRequestException("Duplicate account IBAN")
             if (account.ownerPersonId != null && account.ownerPersonId !in personIds) {
                 throw BadRequestException("Unknown person id ${account.ownerPersonId} in savings accounts.")
             }

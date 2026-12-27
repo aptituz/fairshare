@@ -65,6 +65,7 @@ data class SavingsAccountExport(
     val ownerPersonId: Long?,
     val startDate: LocalDate?,
     val endDate: LocalDate?,
+    val iban: String? = null,
 )
 
 data class SavingsAccountBalanceExport(

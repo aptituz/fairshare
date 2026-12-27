@@ -5,10 +5,12 @@
 
 package com.fairshare.controller
 
+import com.fairshare.config.BankAccountCapability
 import com.fairshare.dto.DataExportPayload
 import com.fairshare.service.DataTransferService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -25,7 +27,7 @@ class DataTransferController(
 ) {
     @GetMapping("/export")
     @Operation(summary = "Export all data")
-    fun exportData(): DataExportPayload = dataTransferService.exportData()
+    fun exportData(request: HttpServletRequest): DataExportPayload = dataTransferService.exportData(BankAccountCapability.offered(request))
 
     @PostMapping("/import")
     @ResponseStatus(HttpStatus.NO_CONTENT)

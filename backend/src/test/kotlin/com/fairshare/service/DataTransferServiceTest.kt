@@ -13,20 +13,20 @@ import com.fairshare.dto.PersonExport
 import com.fairshare.dto.SavingsAccountBalanceExport
 import com.fairshare.dto.SavingsAccountExport
 import com.fairshare.exception.BadRequestException
+import com.fairshare.model.BankAccount
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemSuspension
 import com.fairshare.model.BudgetItemType
 import com.fairshare.model.Category
 import com.fairshare.model.Frequency
 import com.fairshare.model.Person
-import com.fairshare.model.SavingsAccount
 import com.fairshare.model.SavingsAccountBalance
+import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.BudgetItemRepository
 import com.fairshare.repo.BudgetItemSuspensionRepository
 import com.fairshare.repo.CategoryRepository
 import com.fairshare.repo.PersonRepository
 import com.fairshare.repo.SavingsAccountBalanceRepository
-import com.fairshare.repo.SavingsAccountRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -59,7 +59,7 @@ class DataTransferServiceTest {
     lateinit var budgetItemSuspensionRepository: BudgetItemSuspensionRepository
 
     @Mock
-    lateinit var savingsAccountRepository: SavingsAccountRepository
+    lateinit var savingsAccountRepository: BankAccountRepository
 
     @Mock
     lateinit var savingsAccountBalanceRepository: SavingsAccountBalanceRepository
@@ -93,7 +93,7 @@ class DataTransferServiceTest {
                 endDate = null,
             )
         val account =
-            SavingsAccount(
+            BankAccount(
                 id = 5,
                 name = "Ruecklage",
                 owner = person,
@@ -210,8 +210,8 @@ class DataTransferServiceTest {
         `when`(budgetItemRepository.save(any(BudgetItem::class.java))).thenAnswer { it.arguments[0] as BudgetItem }
         `when`(budgetItemSuspensionRepository.save(any(BudgetItemSuspension::class.java)))
             .thenAnswer { it.arguments[0] as BudgetItemSuspension }
-        `when`(savingsAccountRepository.save(any(SavingsAccount::class.java)))
-            .thenAnswer { it.arguments[0] as SavingsAccount }
+        `when`(savingsAccountRepository.save(any(BankAccount::class.java)))
+            .thenAnswer { it.arguments[0] as BankAccount }
         `when`(savingsAccountBalanceRepository.save(any(SavingsAccountBalance::class.java)))
             .thenAnswer { it.arguments[0] as SavingsAccountBalance }
 

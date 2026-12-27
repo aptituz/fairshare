@@ -6,10 +6,10 @@
 package com.fairshare.service
 
 import com.fairshare.dto.MonthlyTotalsResponse
-import com.fairshare.model.SavingsAccount
+import com.fairshare.model.BankAccount
 import com.fairshare.model.SavingsAccountBalance
+import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.SavingsAccountBalanceRepository
-import com.fairshare.repo.SavingsAccountRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -25,7 +25,7 @@ import java.time.YearMonth
 @ExtendWith(MockitoExtension::class)
 class SavingsAccountBalanceServiceTest {
     @Mock
-    lateinit var savingsAccountRepository: SavingsAccountRepository
+    lateinit var savingsAccountRepository: BankAccountRepository
 
     @Mock
     lateinit var savingsAccountBalanceRepository: SavingsAccountBalanceRepository
@@ -38,9 +38,9 @@ class SavingsAccountBalanceServiceTest {
 
     @Test
     fun `monthlySummary should include expected balance based on household budget balances`() {
-        val accountA = SavingsAccount(id = 1, name = "A")
+        val accountA = BankAccount(id = 1, name = "A")
         val accountB =
-            SavingsAccount(
+            BankAccount(
                 id = 2,
                 name = "B",
                 startDate = LocalDate.of(2025, 2, 1),
@@ -140,7 +140,7 @@ class SavingsAccountBalanceServiceTest {
 
     @Test
     fun `monthlyBalances should return summary totals with balances grouped by month`() {
-        val accountA = SavingsAccount(id = 1, name = "A")
+        val accountA = BankAccount(id = 1, name = "A")
         val from = YearMonth.of(2025, 1)
         val to = YearMonth.of(2025, 12)
 
