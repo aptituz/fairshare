@@ -179,4 +179,172 @@ class BankAccountIntegrationTest(
         }
         assertEquals(2, db.queryForObject("SELECT COUNT(*) FROM bank_accounts WHERE iban IS NULL", Int::class.java))
     }
+
+    @Test
+    fun `personal account IBAN is opt in and unique across destinations`() {
+        val person = persons.findAll().first()
+        val path = "/api/persons/" + person.id + "/iban"
+        val payload = """{"iban":"de09 0000 0000 0000 0000 01"}"""
+        mvc
+            .put(path) {
+                header("Authorization", auth)
+                contentType = MediaType.APPLICATION_JSON
+                content = payload
+            }.andExpect { status { isNotFound() } }
+
+        fun setIban(input: String) =
+            mvc.put(path) {
+                header("Authorization", auth)
+                header(capability, token)
+                contentType = MediaType.APPLICATION_JSON
+                content = input
+            }
+        setIban("""{"iban":"invalid"}""").andExpect { status { isBadRequest() } }
+        setIban(payload).andExpect { status { isOk() } }
+        mvc
+            .get(path) {
+                header("Authorization", auth)
+                header(capability, token)
+            }.andExpect { jsonPath("$.iban") { value("DE09000000000000000001") } }
+        mvc.get("/api/persons") { header("Authorization", auth) }.andExpect { jsonPath("$[*].iban") { isEmpty() } }
+        mvc
+            .post(endpoint) {
+                header("Authorization", auth)
+                header(capability, token)
+                contentType = MediaType.APPLICATION_JSON
+                content = withIban
+            }.andExpect { status { isConflict() } }
+        setIban("""{"iban":null}""").andExpect { status { isOk() } }
+        assertEquals(null, db.queryForObject("SELECT iban FROM persons WHERE id=?", String::class.java, person.id))
+        assertEquals(person.name, db.queryForObject("SELECT name FROM persons WHERE id=?", String::class.java, person.id))
+    }
+
+    @Test
+    fun `rules are scoped and preview respects priority currency direction and normalization`() {
+        db.update("INSERT INTO bank_accounts (name,start_date) VALUES ('One',DATE '2025-01-01'), ('Two',DATE '2025-01-01')")
+        val ids = db.queryForList("SELECT id FROM bank_accounts ORDER BY id", Long::class.java)
+        val path = endpoint + "/" + ids.first() + "/classification-rules"
+        val other = endpoint + "/" + ids.last() + "/classification-rules"
+
+        fun post(
+            url: String,
+            payload: String,
+        ) = mvc.post(url) {
+            header("Authorization", auth)
+            header(capability, token)
+            contentType = MediaType.APPLICATION_JSON
+            content = payload
+        }
+        mvc.get(path) { header("Authorization", auth) }.andExpect { status { isNotFound() } }
+        val merchant = """{"matchType":"MERCHANT","matchValue":"Test Shop","ignored":true}"""
+        val exact = """{"matchType":"MERCHANT_AMOUNT","matchValue":"Test Shop","amount":-4.50,"ignored":true}"""
+        post(path, merchant).andExpect { status { isCreated() } }
+        post(path, merchant.replace("Test Shop", "test shop"))
+            .andExpect { status { isConflict() } }
+        post(path, exact).andExpect { status { isCreated() } }
+        post(path, exact.replace("-4.50", "-4.501")).andExpect { status { isBadRequest() } }
+        post(path, merchant.replace("true", "false")).andExpect { status { isBadRequest() } }
+        post(path, """{"matchType":"COUNTERPARTY_IBAN","matchValue":"de09 0000 0000 0000 0000 01","ignored":true}""")
+            .andExpect { status { isCreated() } }
+        val input = """{"amount":-4.5,"merchant":" TEST   shop ","counterpartyIban":"DE09000000000000000001"}"""
+        post(other + "/preview", input).andExpect { status { isNoContent() } }
+        post(path + "/preview", input).andExpect {
+            jsonPath("$.matchType") { value("MERCHANT_AMOUNT") }
+            jsonPath("$.currency") { value("EUR") }
+            jsonPath("$.amount") { value(-4.5) }
+        }
+        post(path + "/preview", input.replace("-4.5", "4.5")).andExpect { jsonPath("$.matchType") { value("COUNTERPARTY_IBAN") } }
+        post(path + "/preview", """{"amount":-4.5,"currency":"USD","counterparty":"test shop"}""")
+            .andExpect { jsonPath("$.matchType") { value("MERCHANT") } }
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM bank_transactions", Int::class.java))
+        val id = db.queryForObject("SELECT id FROM transaction_classification_rules WHERE match_type='MERCHANT'", Long::class.java)
+        mvc
+            .delete(other + "/" + id) {
+                header("Authorization", auth)
+                header(capability, token)
+            }.andExpect { status { isNotFound() } }
+        mvc
+            .put(path + "/" + id) {
+                header("Authorization", auth)
+                header(capability, token)
+                contentType = MediaType.APPLICATION_JSON
+                content = merchant.replace("Test Shop", "Updated")
+            }.andExpect { jsonPath("$.matchValue") { value("updated") } }
+        mvc
+            .delete(path + "/" + id) {
+                header("Authorization", auth)
+                header(capability, token)
+            }.andExpect { status { isNoContent() } }
+        mvc
+            .get(path) {
+                header("Authorization", auth)
+                header(capability, token)
+            }.andExpect { jsonPath("$.length()") { value(2) } }
+    }
+
+    @Test
+    fun `direction filters rule targets and opted in backups remap account and category IDs`() {
+        db.update("INSERT INTO bank_accounts (name,start_date) VALUES ('Test',DATE '2025-01-01')")
+        val account = db.queryForObject("SELECT id FROM bank_accounts", Long::class.java)
+        val expense = db.queryForObject("SELECT min(id) FROM categories WHERE type='EXPENSE'", Long::class.java)
+        val path = "$endpoint/$account/classification-rules"
+
+        fun post(
+            url: String,
+            payload: String,
+        ) = mvc.post(url) {
+            header("Authorization", auth)
+            header(capability, token)
+            contentType = MediaType.APPLICATION_JSON
+            content = payload
+        }
+        post(path, """{"matchType":"CREDITOR_ID","matchValue":"DE00ZZZ00000000001","categoryId":$expense}""")
+            .andExpect { status { isCreated() } }
+        post(path, """{"matchType":"BUSINESS_TYPE","matchValue":"Example","ignored":true}""")
+            .andExpect { status { isCreated() } }
+        val input = """{"amount":-9,"creditorId":"de00 zzz00000000001","businessType":"example"}"""
+        post("$path/preview", input).andExpect { jsonPath("$.categoryId") { value(expense!!.toInt()) } }
+        post("$path/preview", input.replace("-9", "9")).andExpect { jsonPath("$.matchType") { value("BUSINESS_TYPE") } }
+        mvc.get("/api/data/export") { header("Authorization", auth) }.andExpect { jsonPath("$.classificationRules") { doesNotExist() } }
+        val backup =
+            mvc
+                .get("/api/data/export") {
+                    header("Authorization", auth)
+                    header(capability, token)
+                }.andExpect { jsonPath("$.classificationRules.length()") { value(2) } }
+                .andReturn()
+                .response.contentAsString
+        post("/api/data/import", backup).andExpect { status { isNoContent() } }
+        val restored = db.queryForObject("SELECT id FROM bank_accounts", Long::class.java)
+        val restoredCategory = db.queryForObject("SELECT min(id) FROM categories WHERE type='EXPENSE'", Long::class.java)
+        post("$endpoint/$restored/classification-rules/preview", input)
+            .andExpect { jsonPath("$.categoryId") { value(restoredCategory!!.toInt()) } }
+    }
+
+    @Test
+    fun `budget item rules respect ownership and signed amount`() {
+        db.update("INSERT INTO bank_accounts (name,start_date) VALUES ('Test',DATE '2025-01-01')")
+        val account = db.queryForObject("SELECT id FROM bank_accounts", Long::class.java)
+        val path = "$endpoint/$account/classification-rules"
+        db.update(
+            """INSERT INTO budget_items (name,amount,type,frequency,planned,category_correction,start_date,person_id)
+                VALUES ('Shared',10,'EXPENSE','MONTHLY',true,false,DATE '2025-01-01',null),
+                       ('Private',10,'EXPENSE','MONTHLY',true,false,DATE '2025-01-01',?)""",
+            persons.findAll().first().id,
+        )
+
+        fun create(
+            name: String,
+            amount: Int,
+        ) = mvc.post(path) {
+            val item = db.queryForObject("SELECT id FROM budget_items WHERE name=?", Long::class.java, name)
+            header("Authorization", auth)
+            header(capability, token)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"matchType":"MERCHANT_AMOUNT","matchValue":"Example","amount":$amount,"budgetItemId":$item}"""
+        }
+        create("Private", -10).andExpect { status { isBadRequest() } }
+        create("Shared", 10).andExpect { status { isBadRequest() } }
+        create("Shared", -10).andExpect { status { isCreated() } }
+    }
 }

@@ -18,13 +18,14 @@ import com.fairshare.model.Category
 import com.fairshare.model.Person
 import com.fairshare.model.SavingsAccountBalance
 
-fun Person.toExport(): PersonExport =
+fun Person.toExport(includeIban: Boolean = false): PersonExport =
     PersonExport(
         id = requireNotNull(id),
         name = name,
         username = username,
         passwordHash = passwordHash,
         passwordSalt = passwordSalt,
+        iban = iban.takeIf { includeIban },
     )
 
 fun Category.toExport(): CategoryExport =

@@ -21,7 +21,7 @@ class WebConfig(
     private val allowedOriginsValue: String,
 ) : WebMvcConfigurer {
     override fun addInterceptors(registry: InterceptorRegistry) {
-        registry.addInterceptor(BankAccountCapability).addPathPatterns("/api/bank-accounts", "/api/bank-accounts/**")
+        registry.addInterceptor(BankAccountCapability).addPathPatterns("/api/bank-accounts", "/api/bank-accounts/**", "/api/persons/*/iban")
     }
 
     override fun addCorsMappings(registry: CorsRegistry) {

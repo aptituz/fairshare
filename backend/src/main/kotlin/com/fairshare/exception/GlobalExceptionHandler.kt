@@ -5,6 +5,8 @@
 
 package com.fairshare.exception
 
+import org.springframework.dao.ConcurrencyFailureException
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -15,6 +17,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @ControllerAdvice
 class GlobalExceptionHandler {
+    @ExceptionHandler(DataIntegrityViolationException::class, ConcurrencyFailureException::class)
+    fun handleIntegrityConflict(): ResponseEntity<Any> =
+        ResponseEntity(mapOf("message" to "Operation conflicts with existing data"), HttpStatus.CONFLICT)
+
     @ExceptionHandler(NotFoundException::class)
     fun handleNotFoundException(
         ex: NotFoundException,

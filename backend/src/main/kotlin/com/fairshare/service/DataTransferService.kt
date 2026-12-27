@@ -5,8 +5,11 @@
 
 package com.fairshare.service
 
+import com.fairshare.dto.ClassificationRuleRequest
 import com.fairshare.dto.DataExportPayload
 import com.fairshare.exception.BadRequestException
+import com.fairshare.exception.ConflictException
+import com.fairshare.mapper.ClassificationRuleMapper
 import com.fairshare.mapper.toExport
 import com.fairshare.model.BankAccount
 import com.fairshare.model.BudgetItem
@@ -18,6 +21,7 @@ import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.BudgetItemRepository
 import com.fairshare.repo.BudgetItemSuspensionRepository
 import com.fairshare.repo.CategoryRepository
+import com.fairshare.repo.ClassificationRuleRepository
 import com.fairshare.repo.PersonRepository
 import com.fairshare.repo.SavingsAccountBalanceRepository
 import org.springframework.stereotype.Service
@@ -25,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class DataTransferService(
+    private val ruleRepository: ClassificationRuleRepository,
+    private val ruleMapper: ClassificationRuleMapper,
+    private val ruleService: ClassificationRuleService,
     private val personRepository: PersonRepository,
     private val categoryRepository: CategoryRepository,
     private val budgetItemRepository: BudgetItemRepository,
@@ -34,7 +41,8 @@ class DataTransferService(
 ) {
     fun exportData(includeIban: Boolean = false): DataExportPayload =
         DataExportPayload(
-            persons = personRepository.findAll().sortedBy { it.id }.map { it.toExport() },
+            classificationRules = if (includeIban) ruleRepository.findAll().map(ruleMapper::response) else null,
+            persons = personRepository.findAll().sortedBy { it.id }.map { it.toExport(includeIban) },
             categories = categoryRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             budgetItems = budgetItemRepository.findAll().sortedBy { it.id }.map { it.toExport() },
             budgetItemSuspensions = budgetItemSuspensionRepository.findAll().sortedBy { it.id }.map { it.toExport() },
@@ -45,6 +53,10 @@ class DataTransferService(
     @Transactional
     fun importData(payload: DataExportPayload) {
         validatePayload(payload)
+        if (payload.classificationRules == null && ruleRepository.count() > 0) {
+            throw ConflictException("This backup omits existing classification rules")
+        }
+        ruleRepository.deleteAllInBatch()
 
         savingsAccountBalanceRepository.deleteAllInBatch()
         budgetItemSuspensionRepository.deleteAllInBatch()
@@ -62,6 +74,7 @@ class DataTransferService(
                             username = export.username,
                             passwordHash = export.passwordHash,
                             passwordSalt = export.passwordSalt,
+                            iban = Iban.normalize(export.iban),
                         ),
                     )
             }
@@ -137,6 +150,16 @@ class DataTransferService(
                     )
             }
 
+        payload.classificationRules?.forEach { rule ->
+            val accountId = accountsById[rule.bankAccountId]?.id ?: throw BadRequestException("Unknown rule account")
+            val categoryId = rule.categoryId?.let { categoriesById[it]?.id ?: throw BadRequestException("Unknown rule category") }
+            val itemId = rule.budgetItemId?.let { budgetItemsById[it]?.id ?: throw BadRequestException("Unknown rule budget item") }
+            ruleService.save(
+                accountId,
+                ClassificationRuleRequest(rule.matchType, rule.matchValue, rule.amount, rule.currency, categoryId, itemId, rule.ignored),
+            )
+        }
+
         payload.savingsAccountBalances.forEach { export ->
             val account = accountsById.getValue(export.savingsAccountId)
             savingsAccountBalanceRepository.save(
@@ -184,6 +207,10 @@ class DataTransferService(
         }
 
         val ibans = mutableSetOf<String>()
+        payload.persons.forEach { person ->
+            val iban = Iban.normalize(person.iban)
+            if (iban != null && !ibans.add(iban)) throw BadRequestException("Duplicate account IBAN")
+        }
         payload.savingsAccounts.forEach { account ->
             val iban = Iban.normalize(account.iban)
             if (iban != null && !ibans.add(iban)) throw BadRequestException("Duplicate account IBAN")

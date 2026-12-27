@@ -12,6 +12,7 @@ import java.time.LocalDate
 
 data class DataExportPayload(
     val version: Int = 1,
+    val classificationRules: List<ClassificationRuleResponse>? = null,
     val persons: List<PersonExport>,
     val categories: List<CategoryExport>,
     val budgetItems: List<BudgetItemExport>,
@@ -26,6 +27,7 @@ data class PersonExport(
     val username: String,
     val passwordHash: String? = null,
     val passwordSalt: String? = null,
+    val iban: String? = null,
 )
 
 data class CategoryExport(

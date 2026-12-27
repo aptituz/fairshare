@@ -13,6 +13,7 @@ import com.fairshare.dto.PersonExport
 import com.fairshare.dto.SavingsAccountBalanceExport
 import com.fairshare.dto.SavingsAccountExport
 import com.fairshare.exception.BadRequestException
+import com.fairshare.mapper.ClassificationRuleMapper
 import com.fairshare.model.BankAccount
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemSuspension
@@ -25,6 +26,7 @@ import com.fairshare.repo.BankAccountRepository
 import com.fairshare.repo.BudgetItemRepository
 import com.fairshare.repo.BudgetItemSuspensionRepository
 import com.fairshare.repo.CategoryRepository
+import com.fairshare.repo.ClassificationRuleRepository
 import com.fairshare.repo.PersonRepository
 import com.fairshare.repo.SavingsAccountBalanceRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -63,6 +65,15 @@ class DataTransferServiceTest {
 
     @Mock
     lateinit var savingsAccountBalanceRepository: SavingsAccountBalanceRepository
+
+    @Mock
+    lateinit var ruleRepository: ClassificationRuleRepository
+
+    @Mock
+    lateinit var ruleMapper: ClassificationRuleMapper
+
+    @Mock
+    lateinit var ruleService: ClassificationRuleService
 
     @InjectMocks
     lateinit var dataTransferService: DataTransferService
