@@ -248,6 +248,16 @@ jobs:
               supervisorctl restart "$SERVICE_NAME"
             }
 
+            print_backend_log_tail() {
+              local log_file="${APP_ROOT}/logs/backend.log"
+              if [ -f "$log_file" ]; then
+                log "Last 100 lines of ${log_file}:"
+                tail -n 100 "$log_file" || true
+              else
+                log "Backend log not found at ${log_file}"
+              fi
+            }
+
             wait_for_healthcheck() {
               local attempt
               for attempt in $(seq 1 "$HEALTHCHECK_ATTEMPTS"); do
@@ -301,15 +311,14 @@ jobs:
               capture_current_release
               point_live_release
               sync_well_known_aasa
-              restart_backend
-
-              if wait_for_healthcheck; then
+              if restart_backend && wait_for_healthcheck; then
                 cleanup_old_releases
                 log "Deployment successful"
                 exit 0
               fi
 
-              log "Health check did not recover in time"
+              log "Backend failed to start or pass health check in time"
+              print_backend_log_tail
               restore_previous_release
               log "Rollback finished; marking deployment as failed"
               exit 1
