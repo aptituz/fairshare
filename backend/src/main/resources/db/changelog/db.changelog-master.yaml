@@ -759,7 +759,7 @@ databaseChangeLog:
                   constraints: { foreignKeyName: fk_transactions_category, references: "categories(id)" }
               - column:
                   name: budget_item_id
-                  type: BIGINT
+                  type: INTEGER
                   constraints: { foreignKeyName: fk_transactions_budget, references: "budget_items(id)" }
               - column:
                   name: ignored
@@ -798,7 +798,7 @@ databaseChangeLog:
                   constraints: { foreignKeyName: fk_rules_category, references: "categories(id)" }
               - column:
                   name: budget_item_id
-                  type: BIGINT
+                  type: INTEGER
                   constraints: { foreignKeyName: fk_rules_budget, references: "budget_items(id)" }
               - column:
                   name: ignored
