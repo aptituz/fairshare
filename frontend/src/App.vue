@@ -55,12 +55,12 @@ SPDX-License-Identifier: GPL-3.0-only
 
     <VermoegenView
       v-else-if="currentView === 'vermoegen'"
-      :savingsAccounts="savingsAccounts"
+      :bankAccounts="bankAccounts"
       :summaryMonth="summaryMonth"
       :fetchWealthBalances="fetchWealthBalances"
-      :createSavingsAccountBalance="createSavingsAccountBalance"
-      :deleteSavingsAccountBalance="deleteSavingsAccountBalance"
-      :createSavingsAccountBalancesBulk="createSavingsAccountBalancesBulk"
+      :createBankAccountBalance="createBankAccountBalance"
+      :deleteBankAccountBalance="deleteBankAccountBalance"
+      :createBankAccountBalancesBulk="createBankAccountBalancesBulk"
       :formatCurrency="formatCurrency"
     />
 
@@ -97,7 +97,7 @@ SPDX-License-Identifier: GPL-3.0-only
       :incomeCategoryOptions="incomeCategoryOptions"
       :expenseCategoryOptions="expenseCategoryOptions"
       :persons="persons"
-      :savingsAccounts="savingsAccounts"
+      :bankAccounts="bankAccounts"
       :summaryMonth="summaryMonth"
       :categorySaving="categorySaving"
       :personSaving="personSaving"
@@ -107,9 +107,9 @@ SPDX-License-Identifier: GPL-3.0-only
       :createPerson="createPerson"
       :updatePerson="updatePerson"
       :setPersonPassword="setPersonPassword"
-      :createSavingsAccount="createSavingsAccount"
-      :updateSavingsAccount="updateSavingsAccount"
-      :deleteSavingsAccount="deleteSavingsAccount"
+      :createBankAccount="createBankAccount"
+      :updateBankAccount="updateBankAccount"
+      :deleteBankAccount="deleteBankAccount"
       :exportData="exportData"
       :importData="importData"
     />
@@ -132,7 +132,7 @@ import { useBudgetData } from "./composables/useBudgetData";
 
 const {
   persons,
-  savingsAccounts,
+  bankAccounts,
   budgetItems,
   summary,
   costSplit,
@@ -153,15 +153,15 @@ const {
   deleteCategory,
   createPerson,
   updatePerson,
-  createSavingsAccount,
-  updateSavingsAccount,
-  deleteSavingsAccount,
+  createBankAccount,
+  updateBankAccount,
+  deleteBankAccount,
   exportData,
   importData,
   fetchWealthBalances,
-  createSavingsAccountBalance,
-  deleteSavingsAccountBalance,
-  createSavingsAccountBalancesBulk,
+  createBankAccountBalance,
+  deleteBankAccountBalance,
+  createBankAccountBalancesBulk,
   fetchYearlySummary,
   fetchExpenseYearlySummary,
   fetchBudgetItemDueDates,

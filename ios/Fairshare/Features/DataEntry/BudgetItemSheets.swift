@@ -12,7 +12,16 @@ struct BudgetItemFormSheet: View {
     let type: BudgetItemType
     let fixedPersonId: Int64?
     let editingItem: BudgetItemResponse?
+    let contextNote: String?
+    let onCreated: ((BudgetItemResponse) -> Void)?
 
+    private enum Field {
+        case name
+        case amount
+        case newCategory
+    }
+
+    @FocusState private var focusedField: Field?
     @State private var name: String
     @State private var amountText: String
     @State private var frequency: BudgetFrequency
@@ -31,22 +40,43 @@ struct BudgetItemFormSheet: View {
         store: BudgetStore,
         type: BudgetItemType,
         fixedPersonId: Int64?,
-        editingItem: BudgetItemResponse?
+        editingItem: BudgetItemResponse?,
+        prefillName: String? = nil,
+        prefillAmount: Decimal? = nil,
+        prefillCategoryId: Int64? = nil,
+        prefillFrequency: BudgetFrequency? = nil,
+        prefillMonth: YearMonth? = nil,
+        contextNote: String? = nil,
+        onCreated: ((BudgetItemResponse) -> Void)? = nil
     ) {
         self.store = store
         self.type = type
         self.fixedPersonId = fixedPersonId
         self.editingItem = editingItem
+        self.contextNote = contextNote
+        self.onCreated = onCreated
 
-        let fallbackMonth = store.selectedMonth
-        _name = State(initialValue: editingItem?.name ?? "")
-        _amountText = State(initialValue: DecimalInputParser.formatForInput(editingItem?.amount))
-        _frequency = State(initialValue: editingItem?.frequency ?? .monthly)
+        let fallbackMonth = prefillMonth ?? store.selectedMonth
+        _name = State(initialValue: editingItem?.name ?? prefillName ?? "")
+        if let editingItem {
+            _amountText = State(initialValue: DecimalInputParser.formatForInput(editingItem.amount))
+        } else if let prefillAmount {
+            let formatter = NumberFormatter()
+            formatter.locale = Locale(identifier: "de_DE")
+            formatter.numberStyle = .decimal
+            formatter.usesGroupingSeparator = false
+            formatter.minimumFractionDigits = 2
+            formatter.maximumFractionDigits = 2
+            _amountText = State(initialValue: formatter.string(from: prefillAmount as NSDecimalNumber) ?? DecimalInputParser.formatForInput(prefillAmount))
+        } else {
+            _amountText = State(initialValue: "")
+        }
+        _frequency = State(initialValue: editingItem?.frequency ?? prefillFrequency ?? .monthly)
         _oneTimeMonth = State(initialValue: ISODateHelper.yearMonth(from: editingItem?.startDate) ?? fallbackMonth)
         _startMonth = State(initialValue: ISODateHelper.yearMonth(from: editingItem?.startDate) ?? fallbackMonth)
         _endMonth = State(initialValue: ISODateHelper.yearMonth(from: editingItem?.endDate))
         _dueDate = State(initialValue: editingItem?.dueDate.flatMap { YearMonth(apiString: $0) })
-        _selectedCategoryId = State(initialValue: editingItem?.categoryId)
+        _selectedCategoryId = State(initialValue: editingItem?.categoryId ?? prefillCategoryId)
     }
 
     private var categories: [CategoryResponse] {
@@ -76,38 +106,36 @@ struct BudgetItemFormSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Details") {
+                Section {
                     if showNameField {
-                        TextField(type == .income ? "Name (z. B. Gehalt)" : "Name (z. B. Miete)", text: $name)
+                        LabeledContent("Name") {
+                            TextField(type == .income ? "z. B. Gehalt" : "z. B. Miete", text: $name)
+                                .multilineTextAlignment(.trailing)
+                                .focused($focusedField, equals: .name)
+                        }
                     }
 
-                    TextField("Betrag (€)", text: $amountText)
-                        .keyboardType(.decimalPad)
+                    LabeledContent("Betrag") {
+                        HStack(spacing: 4) {
+                            TextField("0,00", text: $amountText)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .focused($focusedField, equals: .amount)
+                            Text("€")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
 
                     Picker("Frequenz", selection: $frequency) {
                         ForEach(BudgetFrequency.selectableCases, id: \.self) { option in
                             Text(option.displayLabel).tag(option)
                         }
                     }
-                }
-
-                Section("Zeitraum") {
-                    if frequency == .oneTime {
-                        YearMonthFormPicker(title: "Monat", selection: $oneTimeMonth)
-                    } else {
-                        if frequency.supportsDueDate {
-                            OptionalYearMonthFormPicker(
-                                title: "Erstes Fälligkeitsdatum",
-                                selection: $dueDate,
-                                defaultMonth: store.selectedMonth
-                            )
-                        }
-                        YearMonthFormPicker(title: "Berücksichtigen ab", selection: $startMonth)
-                        OptionalYearMonthFormPicker(
-                            title: "Berücksichtigen bis",
-                            selection: $endMonth,
-                            defaultMonth: startMonth
-                        )
+                } header: {
+                    Text("Details")
+                } footer: {
+                    if let contextNote {
+                        Text(contextNote)
                     }
                 }
 
@@ -123,12 +151,33 @@ struct BudgetItemFormSheet: View {
 
                     HStack {
                         TextField("Neue Kategorie erstellen", text: $newCategoryName)
+                            .focused($focusedField, equals: .newCategory)
                         Button("Erstellen") {
                             Task { await createInlineCategory() }
                         }
                         .disabled(
                             newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 || isCreatingCategory
+                        )
+                    }
+                }
+
+                Section("Zeitraum") {
+                    if frequency == .oneTime {
+                        YearMonthFormPicker(title: "Monat", selection: $oneTimeMonth)
+                    } else {
+                        if frequency.supportsDueDate {
+                            OptionalYearMonthFormPicker(
+                                title: "Fällig ab",
+                                selection: $dueDate,
+                                defaultMonth: startMonth
+                            )
+                        }
+                        YearMonthFormPicker(title: "Ab", selection: $startMonth)
+                        OptionalYearMonthFormPicker(
+                            title: "Bis",
+                            selection: $endMonth,
+                            defaultMonth: startMonth
                         )
                     }
                 }
@@ -140,10 +189,11 @@ struct BudgetItemFormSheet: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(
                 editingItem == nil
-                    ? (type == .income ? "Einnahme hinzufügen" : "Ausgabe hinzufügen")
-                    : "Posten bearbeiten"
+                    ? (type == .income ? "Neue Einnahme" : "Neue Ausgabe")
+                    : "Bearbeiten"
             )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -153,6 +203,10 @@ struct BudgetItemFormSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Speichern") { handleSaveTap() }
                         .disabled(!canSave)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Fertig") { focusedField = nil }
                 }
             }
             .onChange(of: frequency) { _, newValue in
@@ -228,7 +282,7 @@ struct BudgetItemFormSheet: View {
             : endMonth.map { ISODateHelper.monthEndISOString(for: $0) }
 
         do {
-            try await store.createBudgetItem(
+            let created = try await store.createBudgetItem(
                 CreateBudgetItemRequest(
                     name: derivedName,
                     amount: amount,
@@ -242,6 +296,7 @@ struct BudgetItemFormSheet: View {
                     dueDate: frequency.supportsDueDate ? dueDate?.apiString : nil
                 )
             )
+            onCreated?(created)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

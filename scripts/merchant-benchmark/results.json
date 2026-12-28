@@ -1,0 +1,216 @@
+{
+  "training_names": 137450,
+  "validation_names": 3716,
+  "test_names": 3716,
+  "threshold": 0.8,
+  "baseline": {
+    "suggested": 1196,
+    "correct": 1047,
+    "wrong": 149,
+    "coverage": 0.3219,
+    "precision": 0.8754
+  },
+  "expanded": {
+    "suggested": 1203,
+    "correct": 1053,
+    "wrong": 150,
+    "coverage": 0.3237,
+    "precision": 0.8753
+  },
+  "hybrid": {
+    "suggested": 2068,
+    "correct": 1879,
+    "wrong": 189,
+    "coverage": 0.5565,
+    "precision": 0.9086
+  },
+  "ml_only_additions": {
+    "suggested": 865,
+    "correct": 826,
+    "wrong": 39,
+    "coverage": 0.2328,
+    "precision": 0.9549
+  },
+  "by_type": {
+    "Apotheke": {
+      "suggested": 34,
+      "correct": 33,
+      "wrong": 1,
+      "coverage": 0.1133,
+      "precision": 0.9706
+    },
+    "Bäckerei": {
+      "suggested": 36,
+      "correct": 35,
+      "wrong": 1,
+      "coverage": 0.12,
+      "precision": 0.9722
+    },
+    "Café": {
+      "suggested": 72,
+      "correct": 71,
+      "wrong": 1,
+      "coverage": 0.24,
+      "precision": 0.9861
+    },
+    "Drogerie": {
+      "suggested": 12,
+      "correct": 0,
+      "wrong": 12,
+      "coverage": 0.1034,
+      "precision": 0.0
+    },
+    "Elektronik": {
+      "suggested": 90,
+      "correct": 90,
+      "wrong": 0,
+      "coverage": 0.3,
+      "precision": 1.0
+    },
+    "Fitness": {
+      "suggested": 154,
+      "correct": 154,
+      "wrong": 0,
+      "coverage": 0.5133,
+      "precision": 1.0
+    },
+    "Mode": {
+      "suggested": 130,
+      "correct": 129,
+      "wrong": 1,
+      "coverage": 0.4333,
+      "precision": 0.9923
+    },
+    "Parken": {
+      "suggested": 41,
+      "correct": 38,
+      "wrong": 3,
+      "coverage": 0.1367,
+      "precision": 0.9268
+    },
+    "Restaurant": {
+      "suggested": 38,
+      "correct": 32,
+      "wrong": 6,
+      "coverage": 0.1267,
+      "precision": 0.8421
+    },
+    "Sportgeschäft": {
+      "suggested": 23,
+      "correct": 13,
+      "wrong": 10,
+      "coverage": 0.0767,
+      "precision": 0.5652
+    },
+    "Supermarkt": {
+      "suggested": 78,
+      "correct": 76,
+      "wrong": 2,
+      "coverage": 0.26,
+      "precision": 0.9744
+    },
+    "Tankstelle": {
+      "suggested": 65,
+      "correct": 64,
+      "wrong": 1,
+      "coverage": 0.2167,
+      "precision": 0.9846
+    },
+    "Unterkunft": {
+      "suggested": 92,
+      "correct": 91,
+      "wrong": 1,
+      "coverage": 0.3067,
+      "precision": 0.9891
+    }
+  },
+  "comparison": {
+    "rules": {
+      "suggested": 1196,
+      "correct": 1047,
+      "wrong": 149,
+      "coverage": 0.3219,
+      "precision": 0.8754
+    },
+    "model": {
+      "suggested": 1885,
+      "correct": 1780,
+      "wrong": 105,
+      "coverage": 0.5073,
+      "precision": 0.9443
+    },
+    "model_first": {
+      "suggested": 2061,
+      "correct": 1894,
+      "wrong": 167,
+      "coverage": 0.5546,
+      "precision": 0.919
+    },
+    "rules_first": {
+      "suggested": 2061,
+      "correct": 1873,
+      "wrong": 188,
+      "coverage": 0.5546,
+      "precision": 0.9088
+    }
+  },
+  "overlap": {
+    "agree": 997,
+    "disagree": 23,
+    "rules_only": 176,
+    "model_only": 865,
+    "neither": 1655
+  },
+  "conflicts_correct": {
+    "rules": 1,
+    "model": 22
+  },
+  "control_in_scope_predictions": {
+    "rules": 13,
+    "model": 57,
+    "model_first": 64,
+    "rules_first": 51
+  },
+  "controls": {
+    "total": 2000,
+    "unanswered": 1674,
+    "ml_false_positives": 38
+  },
+  "diagnostics": {
+    "0.5": {
+      "suggested": 1562,
+      "correct": 1377,
+      "wrong": 185,
+      "coverage": 0.4203,
+      "precision": 0.8816
+    },
+    "0.8": {
+      "suggested": 865,
+      "correct": 826,
+      "wrong": 39,
+      "coverage": 0.2328,
+      "precision": 0.9549
+    },
+    "0.9": {
+      "suggested": 500,
+      "correct": 487,
+      "wrong": 13,
+      "coverage": 0.1346,
+      "precision": 0.974
+    },
+    "0.95": {
+      "suggested": 185,
+      "correct": 178,
+      "wrong": 7,
+      "coverage": 0.0498,
+      "precision": 0.9622
+    },
+    "0.99": {
+      "suggested": 13,
+      "correct": 12,
+      "wrong": 1,
+      "coverage": 0.0035,
+      "precision": 0.9231
+    }
+  }
+}

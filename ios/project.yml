@@ -22,6 +22,8 @@ settings:
 targets:
   Fairshare:
     type: application
+    dependencies:
+      - target: FairshareShare
     platform: iOS
     sources:
       - path: Fairshare
@@ -40,6 +42,22 @@ targets:
       configs:
         Debug:
           INFOPLIST_FILE: Fairshare/Resources/Info-Debug.plist
+
+  FairshareShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FairshareShare
+        excludes: [Info.plist]
+      - path: Fairshare/Features/DKB/DKBStatement.swift
+      - path: Fairshare/Features/DKB/StatementInbox.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: online.schoenfeld.fairshare.share
+        INFOPLIST_FILE: FairshareShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: FairshareShare/Share.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
 
   FairshareTests:
     type: bundle.unit-test

@@ -3,16 +3,16 @@
 
 import SwiftUI
 
-struct SavingsAccountsView: View {
+struct BankAccountsView: View {
     @Bindable var store: BudgetStore
 
     @State private var activeSheet: AccountSheet?
-    @State private var accountPendingDeletion: SavingsAccountResponse?
+    @State private var accountPendingDeletion: BankAccountResponse?
     @State private var errorMessage: String?
 
     private enum AccountSheet: Identifiable {
         case create
-        case edit(SavingsAccountResponse)
+        case edit(BankAccountResponse)
 
         var id: String {
             switch self {
@@ -31,18 +31,18 @@ struct SavingsAccountsView: View {
                 }
             }
 
-            if store.savingsAccounts.isEmpty {
+            if store.bankAccounts.isEmpty {
                 Section {
                     ContentUnavailableView(
-                        "Keine Sparkonten",
+                        "Keine Bankkonten",
                         systemImage: "building.columns",
-                        description: Text("Pflege Sparkonten und ordne sie Personen zu.")
+                        description: Text("Pflege Bankkonten, IBANs und ordne sie Personen zu.")
                     )
                     .listRowBackground(Color.clear)
                 }
             } else {
                 Section {
-                    ForEach(store.savingsAccounts) { account in
+                    ForEach(store.bankAccounts) { account in
                         Button {
                             activeSheet = .edit(account)
                         } label: {
@@ -54,6 +54,11 @@ struct SavingsAccountsView: View {
                                     Spacer()
                                     Text(store.personName(for: account.ownerId))
                                         .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                if let iban = account.formattedIBAN {
+                                    Text(iban)
+                                        .font(.caption.monospaced())
                                         .foregroundStyle(.secondary)
                                 }
                                 if account.startDate != nil || account.endDate != nil {
@@ -79,12 +84,12 @@ struct SavingsAccountsView: View {
                         }
                     }
                 } footer: {
-                    Text("Pflege Sparkonten und ordne sie Personen zu.")
+                    Text("Pflege Bankkonten und ordne sie Personen zu.")
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Sparkonten")
+        .navigationTitle("Bankkonten")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -92,7 +97,7 @@ struct SavingsAccountsView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel("Sparkonto hinzufügen")
+                .accessibilityLabel("Bankkonto hinzufügen")
             }
         }
         .refreshable {
@@ -101,13 +106,13 @@ struct SavingsAccountsView: View {
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
             case .create:
-                SavingsAccountFormSheet(store: store, editingAccount: nil)
+                BankAccountFormSheet(store: store, editingAccount: nil)
             case let .edit(account):
-                SavingsAccountFormSheet(store: store, editingAccount: account)
+                BankAccountFormSheet(store: store, editingAccount: account)
             }
         }
         .confirmationDialog(
-            "Sparkonto wirklich löschen?",
+            "Bankkonto wirklich löschen?",
             isPresented: Binding(
                 get: { accountPendingDeletion != nil },
                 set: { if !$0 { accountPendingDeletion = nil } }
@@ -126,7 +131,7 @@ struct SavingsAccountsView: View {
         }
     }
 
-    private func validityLabel(for account: SavingsAccountResponse) -> String {
+    private func validityLabel(for account: BankAccountResponse) -> String {
         let start = account.startDate.map { ISODateHelper.displayDate($0) } ?? "offen"
         let end = account.endDate.map { ISODateHelper.displayDate($0) } ?? "offen"
         return "Gültig: \(start) – \(end)"
@@ -135,27 +140,28 @@ struct SavingsAccountsView: View {
     private func deleteAccount(id: Int64) async {
         errorMessage = nil
         do {
-            try await store.deleteSavingsAccount(id: id)
+            try await store.deleteBankAccount(id: id)
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 }
 
-private struct SavingsAccountFormSheet: View {
+private struct BankAccountFormSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var store: BudgetStore
-    let editingAccount: SavingsAccountResponse?
+    let editingAccount: BankAccountResponse?
 
     @State private var name: String
     @State private var ownerId: Int64?
+    @State private var iban: String
     @State private var startDate: Date
     @State private var hasEndDate: Bool
     @State private var endDate: Date
     @State private var isSaving = false
     @State private var errorMessage: String?
 
-    init(store: BudgetStore, editingAccount: SavingsAccountResponse?) {
+    init(store: BudgetStore, editingAccount: BankAccountResponse?) {
         self.store = store
         self.editingAccount = editingAccount
 
@@ -167,6 +173,7 @@ private struct SavingsAccountFormSheet: View {
 
         _name = State(initialValue: editingAccount?.name ?? "")
         _ownerId = State(initialValue: editingAccount?.ownerId)
+        _iban = State(initialValue: editingAccount?.formattedIBAN ?? editingAccount?.iban ?? "")
         _startDate = State(initialValue: defaultStart)
         _hasEndDate = State(initialValue: existingEnd != nil)
         _endDate = State(initialValue: existingEnd ?? defaultStart)
@@ -175,8 +182,8 @@ private struct SavingsAccountFormSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Sparkonto") {
-                    TextField("Name (z. B. Rücklage)", text: $name)
+                Section("Bankkonto") {
+                    TextField("Name (z. B. Girokonto)", text: $name)
 
                     Picker("Inhaber", selection: $ownerId) {
                         Text("Gemeinsam").tag(Optional<Int64>.none)
@@ -185,6 +192,12 @@ private struct SavingsAccountFormSheet: View {
                                 Text(person.name).tag(Optional(id))
                             }
                         }
+                    }
+
+                    if store.supportsBankAccounts {
+                        TextField("IBAN (optional)", text: $iban)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
                     }
                 }
 
@@ -203,7 +216,7 @@ private struct SavingsAccountFormSheet: View {
                     }
                 }
             }
-            .navigationTitle(editingAccount == nil ? "Neues Sparkonto" : "Sparkonto bearbeiten")
+            .navigationTitle(editingAccount == nil ? "Neues Bankkonto" : "Bankkonto bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -230,19 +243,21 @@ private struct SavingsAccountFormSheet: View {
             defer { isSaving = false }
             do {
                 if let id = editingAccount?.id {
-                    try await store.updateSavingsAccount(
+                    try await store.updateBankAccount(
                         id: id,
                         name: trimmed,
                         ownerId: ownerId,
                         startDate: startISO,
-                        endDate: endISO
+                        endDate: endISO,
+                        iban: store.supportsBankAccounts ? iban : nil
                     )
                 } else {
-                    try await store.createSavingsAccount(
+                    try await store.createBankAccount(
                         name: trimmed,
                         ownerId: ownerId,
                         startDate: startISO,
-                        endDate: endISO
+                        endDate: endISO,
+                        iban: store.supportsBankAccounts ? iban : nil
                     )
                 }
                 dismiss()

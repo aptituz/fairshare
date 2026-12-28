@@ -37,27 +37,34 @@ struct YearlyExpenseSummaryResponse: Codable, Equatable, Sendable {
     let months: [MonthlyExpenseTotalResponse]
 }
 
-struct SavingsAccountBalanceResponse: Codable, Equatable, Identifiable, Sendable {
+struct BankAccountBalanceResponse: Codable, Equatable, Identifiable, Sendable {
     let id: Int64?
-    let savingsAccountId: Int64
+    let bankAccountId: Int64
     let balanceDate: String
     let balanceAmount: Decimal
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case bankAccountId = "savingsAccountId"
+        case balanceDate
+        case balanceAmount
+    }
 
     var stableId: String {
         if let id {
             return "balance-\(id)"
         }
-        return "synthetic-\(savingsAccountId)-\(balanceDate)"
+        return "synthetic-\(bankAccountId)-\(balanceDate)"
     }
 }
 
-struct SavingsAccountBalanceMonthResponse: Codable, Equatable, Identifiable, Sendable {
+struct BankAccountBalanceMonthResponse: Codable, Equatable, Identifiable, Sendable {
     let month: String
     let totalBalance: Decimal
     let expectedBalance: Decimal
     let expectedMonthlySavings: Decimal
     let actualMonthlySavings: Decimal?
-    let balances: [SavingsAccountBalanceResponse]
+    let balances: [BankAccountBalanceResponse]
 
     var id: String { month }
 
@@ -66,17 +73,22 @@ struct SavingsAccountBalanceMonthResponse: Codable, Equatable, Identifiable, Sen
     }
 }
 
-struct CreateSavingsAccountBalanceRequest: Codable, Equatable, Sendable {
+struct CreateBankAccountBalanceRequest: Codable, Equatable, Sendable {
     let balanceDate: String
     let balanceAmount: Decimal
 }
 
-struct SavingsAccountBalanceInput: Codable, Equatable, Sendable {
-    let savingsAccountId: Int64
+struct BankAccountBalanceInput: Codable, Equatable, Sendable {
+    let bankAccountId: Int64
     let balanceAmount: Decimal
+
+    enum CodingKeys: String, CodingKey {
+        case bankAccountId = "savingsAccountId"
+        case balanceAmount
+    }
 }
 
-struct CreateSavingsAccountBalancesRequest: Codable, Equatable, Sendable {
+struct CreateBankAccountBalancesRequest: Codable, Equatable, Sendable {
     let balanceDate: String
-    let balances: [SavingsAccountBalanceInput]
+    let balances: [BankAccountBalanceInput]
 }

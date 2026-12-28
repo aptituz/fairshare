@@ -64,6 +64,7 @@ struct JSONExportDocument: FileDocument {
 }
 
 struct DataTransferView: View {
+    let auth: AuthStore
     @Bindable var store: BudgetStore
 
     @State private var isExporting = false
@@ -80,6 +81,9 @@ struct DataTransferView: View {
 
     var body: some View {
         Form {
+            Section("Kontoauszüge") {
+                NavigationLink("Umsätze") { DKBImportView(auth: auth, store: store) }
+            }
             Section {
                 Button {
                     Task { await prepareExport() }

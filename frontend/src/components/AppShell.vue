@@ -74,9 +74,9 @@ SPDX-License-Identifier: GPL-3.0-only
             @click="navigate('stammdaten', 'persons')"
           />
           <v-list-item
-            title="Sparkonten"
-            :active="currentView === 'stammdaten' && currentSubView === 'savings-accounts'"
-            @click="navigate('stammdaten', 'savings-accounts')"
+            title="Bankkonten"
+            :active="currentView === 'stammdaten' && (currentSubView === 'bank-accounts' || currentSubView === 'savings-accounts')"
+            @click="navigate('stammdaten', 'bank-accounts')"
           />
           <v-list-item
             title="Import / Export"

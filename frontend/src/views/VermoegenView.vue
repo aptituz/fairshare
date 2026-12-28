@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
   <v-row>
     <v-col cols="12">
       <h2 class="text-h5 mb-2">Vermoegen</h2>
-      <p class="text-body-2">Behalte den Gesamtstand deiner Sparkonten im Blick.</p>
+      <p class="text-body-2">Behalte den Gesamtstand deiner Bankkonten im Blick.</p>
     </v-col>
   </v-row>
   <v-row class="align-center">
@@ -59,7 +59,7 @@ SPDX-License-Identifier: GPL-3.0-only
               <thead>
                 <tr>
                   <th class="text-left">Datum</th>
-                  <th class="text-left">Sparkonto</th>
+                  <th class="text-left">Bankkonto</th>
                   <th class="text-right">Betrag</th>
                   <th class="text-right">Aktion</th>
                 </tr>
@@ -132,7 +132,7 @@ SPDX-License-Identifier: GPL-3.0-only
         <div class="d-flex flex-column ga-2">
           <v-select
             v-model="selectedAccountId"
-            label="Sparkonto"
+            label="Bankkonto"
             :items="availableAccounts"
             item-title="name"
             item-value="id"
@@ -158,13 +158,13 @@ SPDX-License-Identifier: GPL-3.0-only
           <v-table density="compact" class="table-scroll">
             <thead>
               <tr>
-                <th class="text-left">Sparkonto</th>
+                <th class="text-left">Bankkonto</th>
                 <th class="text-right">Betrag</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="entry in bulkBalances" :key="entry.savingsAccountId">
-                <td>{{ accountName(entry.savingsAccountId) }}</td>
+              <tr v-for="entry in bulkBalances" :key="entry.bankAccountId">
+                <td>{{ accountName(entry.bankAccountId) }}</td>
                 <td class="text-right">
                   <v-text-field
                     v-model="entry.balanceAmount"
@@ -205,12 +205,12 @@ import {
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend);
 
 const props = defineProps({
-  savingsAccounts: { type: Array, required: true },
+  bankAccounts: { type: Array, required: true },
   summaryMonth: { type: String, required: true },
   fetchWealthBalances: { type: Function, required: true },
-  createSavingsAccountBalance: { type: Function, required: true },
-  deleteSavingsAccountBalance: { type: Function, required: true },
-  createSavingsAccountBalancesBulk: { type: Function, required: true },
+  createBankAccountBalance: { type: Function, required: true },
+  deleteBankAccountBalance: { type: Function, required: true },
+  createBankAccountBalancesBulk: { type: Function, required: true },
   formatCurrency: { type: Function, required: true }
 });
 
@@ -299,7 +299,7 @@ const currentTotalBalance = computed(() => {
 });
 
 const accountName = (accountId) => {
-  const match = props.savingsAccounts.find((account) => account.id === accountId);
+  const match = props.bankAccounts.find((account) => account.id === accountId);
   return match?.name || "Unbekannt";
 };
 
@@ -331,12 +331,12 @@ const isAccountActiveForDate = (account, dateValue) => {
 
 const availableAccounts = computed(() => {
   const dateValue = balanceDate.value || defaultBalanceDate.value;
-  return props.savingsAccounts.filter((account) => isAccountActiveForDate(account, dateValue));
+  return props.bankAccounts.filter((account) => isAccountActiveForDate(account, dateValue));
 });
 
 const availableBulkAccounts = computed(() => {
   const dateValue = bulkDate.value || defaultBalanceDate.value;
-  return props.savingsAccounts.filter((account) => isAccountActiveForDate(account, dateValue));
+  return props.bankAccounts.filter((account) => isAccountActiveForDate(account, dateValue));
 });
 
 const sortedMonthlyBalances = computed(() =>
@@ -362,7 +362,7 @@ const deleteBalance = async (balance) => {
   if (!window.confirm("Kontostand wirklich loeschen?")) {
     return;
   }
-  const success = await props.deleteSavingsAccountBalance(balance.id);
+  const success = await props.deleteBankAccountBalance(balance.id);
   if (success) {
     await loadBalances();
   }
@@ -370,7 +370,7 @@ const deleteBalance = async (balance) => {
 
 const openBulkDialog = () => {
   bulkBalances.value = availableBulkAccounts.value.map((account) => ({
-    savingsAccountId: account.id,
+    bankAccountId: account.id,
     balanceAmount: ""
   }));
   bulkDate.value = defaultBalanceDate.value;
@@ -384,11 +384,11 @@ const openCreateBalanceDialog = () => {
 
 const syncBulkBalances = () => {
   const accounts = availableBulkAccounts.value;
-  const existing = new Map(bulkBalances.value.map((entry) => [entry.savingsAccountId, entry]));
+  const existing = new Map(bulkBalances.value.map((entry) => [entry.bankAccountId, entry]));
   bulkBalances.value = accounts.map((account) => {
     const prior = existing.get(account.id);
     return {
-      savingsAccountId: account.id,
+      bankAccountId: account.id,
       balanceAmount: prior?.balanceAmount ?? ""
     };
   });
@@ -426,7 +426,7 @@ watch(
 );
 
 const submitBalance = async () => {
-  const success = await props.createSavingsAccountBalance(
+  const success = await props.createBankAccountBalance(
     selectedAccountId.value,
     balanceDate.value,
     balanceAmount.value
@@ -442,7 +442,7 @@ const submitBalance = async () => {
 };
 
 const submitBulkBalances = async () => {
-  const success = await props.createSavingsAccountBalancesBulk(bulkDate.value, bulkBalances.value);
+  const success = await props.createBankAccountBalancesBulk(bulkDate.value, bulkBalances.value);
   if (success) {
     bulkDialogOpen.value = false;
     bulkDate.value = "";

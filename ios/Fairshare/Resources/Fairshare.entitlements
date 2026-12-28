@@ -6,5 +6,10 @@
 	<array>
 		<string>webcredentials:fairshare.schoenfeld.online</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+		<string>$(AppIdentifierPrefix)online.schoenfeld.fairshare.statement-inbox</string>
+	</array>
 </dict>
 </plist>

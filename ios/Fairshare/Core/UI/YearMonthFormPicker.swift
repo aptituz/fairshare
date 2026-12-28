@@ -18,6 +18,8 @@ struct YearMonthFormPicker: View {
     var body: some View {
         HStack {
             Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Spacer()
             Picker("Monat", selection: monthBinding) {
                 ForEach(1...12, id: \.self) { month in
@@ -26,6 +28,7 @@ struct YearMonthFormPicker: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
+            .fixedSize()
 
             Picker("Jahr", selection: yearBinding) {
                 ForEach(yearOptions, id: \.self) { year in
@@ -34,6 +37,7 @@ struct YearMonthFormPicker: View {
             }
             .labelsHidden()
             .pickerStyle(.menu)
+            .fixedSize()
         }
     }
 

@@ -26,8 +26,8 @@ final class InputHelpersAndModelsTests: XCTestCase {
         XCTAssertEqual(ISODateHelper.yearMonth(from: "2026-07-15"), YearMonth(year: 2026, month: 7))
     }
 
-    func testSavingsAccountActiveRange() {
-        let account = SavingsAccountResponse(
+    func testBankAccountActiveRange() {
+        let account = BankAccountResponse(
             id: 1,
             name: "Tagesgeld",
             ownerId: nil,

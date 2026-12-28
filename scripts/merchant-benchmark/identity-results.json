@@ -1,0 +1,13 @@
+{
+  "identities": 932,
+  "typos": 656,
+  "typo_scores": {
+    "suggested": 215,
+    "correct": 212,
+    "wrong": 3,
+    "coverage": 0.3277,
+    "precision": 0.986
+  },
+  "non_exact_public_names": 3000,
+  "non_exact_public_matches": 7
+}
