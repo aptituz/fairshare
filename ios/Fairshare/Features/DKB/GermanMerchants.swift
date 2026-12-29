@@ -135,7 +135,7 @@ enum GermanMerchants {
             ("Wellness", "Siam-Orchidee Thai-Massage"),
             ("Café", "teAmore|Café Alma am Mariendom"),
             ("Rösterei", "Die Kaffee Privatrösterei"),
-            ("Restaurant", "Shiraz Restaurant|Haiky Asian Food"),
+            ("Restaurant", "Shiraz Restaurant|Haiky Asian Food|MALU"),
             ("Finanzdienstleistung", "Sparkasse|Commerzbank"),
             ("Einzelhandel", "Tchibo|Action"),
             ("Versicherung", "LVM"),

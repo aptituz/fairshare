@@ -159,6 +159,8 @@ extension MerchantDetectorTests {
         for (text, name, type) in [
             ("Kinderleicht/Mettmann", "Kinderleicht Mettmann", "Babybedarf"),
             ("Siam Orchidee/Ratingen", "Siam-Orchidee Thai-Massage", "Wellness"),
+            ("MALU.MTEST123/ESSEN", "MALU", "Restaurant"),
+            ("Malu/Essen", "MALU", "Restaurant"),
             ("Shiraz/Aachen", "Shiraz Restaurant", "Restaurant"),
             ("Action House/Mönchengladbach", "Action House", "Freizeit"),
             ("Break Dance/Duesseldorf", "Bruch Break Dance", "Freizeit"),
@@ -170,6 +172,8 @@ extension MerchantDetectorTests {
             XCTAssertEqual(detected.flatMap(MerchantDetector.businessType), type)
         }
         XCTAssertNil(MerchantDetector.name(in: "SumUp * Kinderleicht/Beispielstadt"))
+        XCTAssertNil(MerchantDetector.name(in: "SumUp * MALU.MTEST123/Berlin"))
+        XCTAssertNil(MerchantDetector.name(in: "SumUp * MALU Mode/Essen"))
         XCTAssertNil(MerchantDetector.name(in: "Shiraz/Aachen"))
         XCTAssertNil(MerchantDetector.providerSuggestion("SumUp * Siam Orchidee")?.type)
     }

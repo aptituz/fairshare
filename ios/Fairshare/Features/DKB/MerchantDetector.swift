@@ -608,6 +608,8 @@ enum MerchantDetector {
             }
         case "velbert" where label == "cafe alma am ma" || label == "cafe alma am mariendom":
             return "Café Alma am Mariendom"
+        case "essen" where label.wholeMatch(of: #/malu(?: m[a-z0-9]{7})?/#) != nil:
+            return "MALU"
         case "aachen" where label == "shiraz": return "Shiraz Restaurant"
         case "mulheim" where ["stadtdienste w", "stadtdienste win", "stadtdienste windhagen"].contains(label):
             return "Stadtdienste Windhagen"
