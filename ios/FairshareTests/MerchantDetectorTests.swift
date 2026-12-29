@@ -111,6 +111,14 @@ extension MerchantDetectorTests {
 }
 
 extension MerchantDetectorTests {
+    func testPopeyes() {
+        for text in ["POPEYES", "Popeyes Louisiana Kitchen"] {
+            let name = MerchantDetector.name(in: "Kartenzahlung\n" + text + "/TEST")
+            XCTAssertEqual(name, "Popeyes")
+            XCTAssertEqual(name.flatMap(MerchantDetector.businessType), "Restaurant")
+        }
+    }
+
     func testRestaurantBrandsAndAbbreviations() {
         for text in ["60.SECONDS.TO.NAPOLI", "60SECONDSTONAPOLI", "60SECONDS TO NAPOLI",
                      "SUMUP *60 SECONDSTONAPOLI", "The ASH", "BONA.ME", "PURiNO", "OKINII", "Frittenwerk"] {
