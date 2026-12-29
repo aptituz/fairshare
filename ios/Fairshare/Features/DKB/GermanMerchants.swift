@@ -20,7 +20,7 @@ enum GermanMerchants {
         ("Onlinehandel", "momox|Ersatzteilshop"),
         ("Restaurant", "Aramark|Bob & Mary"),
         ("Finanzdienstleistung", "LogPay"),
-        ("Freizeit", "Ferrocarril de Sóller"),
+        ("Freizeit", "Ferrocarril de Sóller|Harry Bruch’s Schwarzwaldchristel"),
         ("Feinkost", "Exotica Feinkost"),
         ("Supermarkt", "Mercadona|Carrefour|Eroski|HiperDino|Alcampo|Eurospar|Interspar|Marktkauf|Globus Markthalle|K+K Markt|Konsum Leipzig|HIT Markt|Combi Verbrauchermarkt|famila|nahkauf|E center|Norma Filiale|NP Markt|Netto Marken-Discount"),
         ("Getränkehandel", "Trinkgut|Getränke Hoffmann|Getränke Quelle|FRISTO|Hol ab Getränkemarkt"),

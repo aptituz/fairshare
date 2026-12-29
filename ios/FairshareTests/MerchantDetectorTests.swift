@@ -155,6 +155,16 @@ extension MerchantDetectorTests {
         XCTAssertEqual(MerchantDetector.name(in: "InterRisk Versicherung"), "InterRisk")
     }
 
+    func testFairgroundOperatorRequiresBusinessContext() {
+        for text in ["SumUp * Harry Bruchs Sch/TEST", "Harry Bruch’s Schwarzwaldchristel UG"] {
+            let name = MerchantDetector.name(in: text)
+            XCTAssertEqual(name, "Harry Bruch’s Schwarzwaldchristel")
+            XCTAssertEqual(name.flatMap(MerchantDetector.businessType), "Freizeit")
+        }
+        XCTAssertNil(MerchantDetector.name(in: "Überweisung\nHarry Bruch"))
+        XCTAssertNil(MerchantDetector.name(in: "Harry Bruchs Sch"))
+    }
+
     func testPopeyes() {
         for text in ["POPEYES", "Popeyes Louisiana Kitchen"] {
             let name = MerchantDetector.name(in: "Kartenzahlung\n" + text + "/TEST")

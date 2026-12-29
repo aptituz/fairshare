@@ -606,6 +606,11 @@ enum MerchantDetector {
             (words == ["geuther"] && (type.hasPrefix("kartenzahlung") || isVisaExport(fields))) {
             return "Geuther"
         }
+        // SumUp truncates the registered business name before the location.
+        if words.starts(with: ["sumup", "harry", "bruchs", "sch"]) ||
+            words.starts(with: ["harry", "bruchs", "schwarzwaldchristel"]) {
+            return "Harry Bruch’s Schwarzwaldchristel"
+        }
         if words.starts(with: ["westdeutscher", "rundfunk"]) { return "Westdeutscher Rundfunk" }
         if words == ["apple", "service", "paypal"] { return "Apple" }
         if words == ["logpayfinan", "paypal"] { return "LogPay" }
