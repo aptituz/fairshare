@@ -212,6 +212,63 @@ enum MerchantDetector {
         return last.wholeMatch(of: #/(?i)VISA Debitkartenumsatz vom \d{2}\.\d{2}\.\d{4}/#) != nil
     }
 
+    // Provider labels are hints only. Never use them directly for budget rules.
+    static func providerSuggestion(_ details: String) -> (name: String, type: String?)? {
+        let party = counterparty(details)
+        let fields = details.split(whereSeparator: { $0.isNewline || $0 == "·" })
+        let card = isVisaExport(fields) || details.lowercased().hasPrefix("kartenzahlung")
+        let label: String
+        var terminal = false
+        if let match = party.firstMatch(of: #/(?i)^(?:sumup|zettle|izettle|sq|spc|ccv|sp|ls)[ .*]+(.+)/#),
+           card || party.contains("*") {
+            label = String(match.1)
+            terminal = true
+        } else if let match = party.firstMatch(of: #/(?i)^paypal\s*\*\s*(.+)/#) {
+            label = String(match.1)
+        } else if let match = party.firstMatch(of: #/(?i)^(.+?)\s+-\s+(?:paypal|mollie|buckaroo)$/#) {
+            label = String(match.1)
+        } else if party.lowercased().hasPrefix("paypal "),
+                  let match = fields.joined(separator: " ").firstMatch(of: #/(?i)\bihr einkauf bei\s+([^,;/]+)/#) {
+            label = String(match.1)
+        } else { return nil }
+
+        let components = label.split(whereSeparator: { ". *".contains($0) })
+        let parts = components.prefix {
+            !$0.contains(where: \.isNumber) && !["gmbh", "bv", "ltd", "sa"].contains($0.lowercased())
+        }
+        let name = parts.joined(separator: " ")
+        guard (3...45).contains(name.count), name.allSatisfy({ $0.isLetter || " &'-".contains($0) }),
+              !["ihr einkauf", "paypal", "souvenirs", "europe", "zahlung", "payments"].contains(name.lowercased())
+        else { return nil }
+        let key = tokens(name).joined(separator: " ")
+        switch key {
+        case "tripper": return ("Tripper", "Freizeit")
+        case "geuther": return ("Geuther", "Babybedarf")
+        case "palma de mallorca aquarium": return ("Palma Aquarium", "Freizeit")
+        case let s where s.hasPrefix("stiftungwar "): return ("Stiftung Warentest", nil)
+        case "action house": return ("Action House", "Freizeit")
+        case "teamore": return ("teAmore", "Café")
+        case "qookie baby": return ("Qookie Baby", "Babybedarf")
+        case let s where s.hasPrefix("haiky asian "): return ("Haiky Asian Food", "Restaurant")
+        case let s where s.hasPrefix("die kaffee priv"): return ("Die Kaffee", "Rösterei")
+        default: break
+        }
+        if let known = self.name(in: name) { return (known, businessType(for: known)) }
+        let type = businessType(for: name)
+        if type != nil { return (name, type) }
+        guard terminal, parts.count == components.count || parts.count > 1,
+              !key.hasPrefix("vof "), !key.hasPrefix("stichting "),
+              !key.hasPrefix("stadtdienste "), parts.last?.count != 1, parts.last?.lowercased() != "sch" else { return nil }
+        let hint: String?
+        switch key {
+        case let s where s.contains("brotkorb") || s.hasSuffix(" brotkor"): hint = "Bäckerei"
+        case let s where s.contains("kochshop") || s.contains("gift shop"): hint = "Einzelhandel"
+        case let s where s.hasSuffix(" catering") || s.hasPrefix("siam orchidee"): hint = "Restaurant"
+        default: hint = nil
+        }
+        return (name, hint)
+    }
+
     static func extractedBusiness(in details: String) -> String? {
         let lines = details.split(whereSeparator: { $0.isNewline || $0 == "·" })
         guard let first = lines.first else { return nil }

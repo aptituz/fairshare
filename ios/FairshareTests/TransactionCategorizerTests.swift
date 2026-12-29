@@ -582,6 +582,31 @@ extension TransactionCategorizerTests {
         XCTAssertNil(TransactionCategorizer.evaluate(bookings: [next], profile: profile)[0].recognitionSuggestion)
     }
 
+    func testProviderHintsRequireConfirmation() {
+        var profile = CategorizationProfile()
+        profile.merchantRules["tripper"] = groceries
+        let examples = ["Tripper BV - PayPal", "PAYPAL *TRIPPER BV 123",
+                        "PayPal Europe\nReferenz 123\nIhr Einkauf bei\nTripper BV"]
+        for details in examples {
+            let booking = DKBBooking(date: "2025-01-01", details: details, cents: -100)
+            let item = TransactionCategorizer.evaluate(bookings: [booking], profile: profile)[0]
+            XCTAssertEqual(item.recognitionSuggestion, MerchantCorrection(name: "Tripper", type: "Freizeit"))
+            XCTAssertNil(item.displayMerchant)
+            XCTAssertNil(item.resolution)
+        }
+    }
+
+    func testTerminalLabelsAndEmptyProviderReferences() {
+        let hint = MerchantDetector.providerSuggestion("SUMUP..MUSTER.KOCHSHOP/TEST\nVISA Debitkartenumsatz vom 12.02.2025")
+        XCTAssertEqual(hint?.name, "MUSTER KOCHSHOP")
+        XCTAssertEqual(hint?.type, "Einzelhandel")
+        for text in ["PayPal Europe\nIhr Einkauf bei", "PayPal Europe\nIhr Einkauf bei Max Muster",
+                     "Ihr Einkauf - PayPal", "Überweisung\nMax Muster\nIhr Einkauf bei Tripper",
+                     "PAYPAL *123456", "Kartenzahlung\nSumUp *123456"] {
+            XCTAssertNil(MerchantDetector.providerSuggestion(text), text)
+        }
+    }
+
     func testTypeRequiresIndependentAgreement() {
         var profile = CategorizationProfile()
         profile.corrections = ["a": MerchantCorrection(name: "Wolkenladen Nord", type: "Testbranche"),

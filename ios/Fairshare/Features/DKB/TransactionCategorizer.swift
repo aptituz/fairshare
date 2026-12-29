@@ -728,6 +728,10 @@ private struct MerchantLearning {
         guard !party.isEmpty else { return nil }
         let learned = personal.match(party)
         let candidate = learned ?? detected ?? MerchantDetector.identityIndex.match(party)
+        if candidate == nil, extracted == nil,
+           let hint = MerchantDetector.providerSuggestion(booking.details) {
+            return MerchantCorrection(name: hint.name, type: hint.type ?? type)
+        }
         let name = candidate ?? extracted ?? party
         let confirmed = types[MerchantIndex.clean(name)] ?? []
         let hints = Set(Self.words(name).compactMap { word -> String? in
