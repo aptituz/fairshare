@@ -109,3 +109,17 @@ without personal corrections. It includes built-in identity suggestions.
 Exact public matches fill blanks only. Scoring compares normalized identities,
 so it does not measure display spelling or business type. The export is a
 small selected sample and some confirmations accepted existing predictions.
+
+## Open Enrichment fallback
+
+Run `python3 open_enrichment.py` to regenerate the Swift rules from the pinned
+[Open Enrichment](https://github.com/steveharrison/openenrichment/tree/564abe1b88b023d090d678ad0b7e30ed9cc204c7)
+CC0 data for Germany, Spain and global merchants. Review regexes and MCC
+overrides before updating the revision. No CSV or example descriptions are saved.
+Pass the detector executable from run.sh as the first argument to evaluate
+instead. This uses synthetic card headings and compares case-folded names
+without punctuation or spaces. It measures coverage on the source's own
+examples, not generalization to independent statements.
+
+Of 549 examples, exact matches rose from 248 to 455 and missing predictions
+fell from 243 to 36. Other predictions include parent brands and spelling variants.

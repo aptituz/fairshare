@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		005B4FAD3E9647CFD1AC8331 /* SpendingComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF7993860AD20EFC3DE3690B /* SpendingComparisonView.swift */; };
+		01DD398286D8AA938D0447EE /* OpenEnrichment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6729C829DC39E0DED0A6D42F /* OpenEnrichment.swift */; };
 		0260BD044CBFAD36FB64908E /* YearMonthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7468E7342A0826E884661771 /* YearMonthTests.swift */; };
 		07500119893F9344953D8646 /* HTTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76DAA957ECD02E2AE7411B3B /* HTTPClient.swift */; };
 		08DA44D5D0279737B139311A /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 394495EC13D5EADF430E7CD4 /* ShareViewController.swift */; };
@@ -153,6 +154,7 @@
 		5BA79352937FAF22CA40CACF /* StatementInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementInbox.swift; sourceTree = "<group>"; };
 		6104DA85F681A4F40253FF0D /* PersonModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonModels.swift; sourceTree = "<group>"; };
 		64CE59506F9E7C5F425F59C1 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		6729C829DC39E0DED0A6D42F /* OpenEnrichment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenEnrichment.swift; sourceTree = "<group>"; };
 		6951D73800D5EA4871609676 /* AuthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthModels.swift; sourceTree = "<group>"; };
 		6D8B0D97147371051B88F05A /* ServerSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSettingsSheet.swift; sourceTree = "<group>"; };
 		72B749127FF878BF0A82D62F /* YearMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearMonth.swift; sourceTree = "<group>"; };
@@ -448,6 +450,7 @@
 				BF109668A755E6F57F49797C /* DKBStatement.swift */,
 				3A8745A78841073D1324795A /* GermanMerchants.swift */,
 				1A79FA6B4A3593D372A7450B /* MerchantDetector.swift */,
+				6729C829DC39E0DED0A6D42F /* OpenEnrichment.swift */,
 				BF7993860AD20EFC3DE3690B /* SpendingComparisonView.swift */,
 				408300EC1B874ABA33CEE9FF /* StatementDestination.swift */,
 				5BA79352937FAF22CA40CACF /* StatementInbox.swift */,
@@ -641,6 +644,7 @@
 				882E4F89E329ABC48B962613 /* MonthYearBar.swift in Sources */,
 				E6E392AFAA184FF2991F928B /* MonthlySummaryModels.swift in Sources */,
 				1C24BFDE5C651B57775B5805 /* MoreView.swift in Sources */,
+				01DD398286D8AA938D0447EE /* OpenEnrichment.swift in Sources */,
 				DB54C158CA5FA43E80941A1E /* OverviewGrouping.swift in Sources */,
 				D115AC0DCF0C75498310E782 /* OverviewView.swift in Sources */,
 				4311034E9234744104420A6D /* PersonModels.swift in Sources */,

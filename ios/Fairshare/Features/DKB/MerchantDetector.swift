@@ -321,6 +321,7 @@ enum MerchantDetector {
     // Describe the merchant, without assigning a household budget category.
     static func businessType(for name: String) -> String? {
         if let known = GermanMerchants.knownTypes[name.lowercased()] { return known }
+        if let category = enrichmentTypes[name] { return category }
         if name == "Bargeldabhebung am Geldautomaten" { return "Bargeld" }
         let words = tokens(name)
         if agencyName(words) != nil { return "Behörde" }
@@ -554,7 +555,37 @@ enum MerchantDetector {
            let name = business.firstMatch(of: #/(?i)^(?:(?:ihr|dein) )?b(?:ä|ae|a)cker [\p{L}-]+\b/#) {
             return String(name.0).localizedCapitalized
         }
-        return nil
+        guard !bookingHeadings.contains(type) || type.hasPrefix("kartenzahlung") ||
+                type == "basislastschrift" else { return nil }
+        return enrichedName(String(party))
+    }
+
+    private static let enrichmentTypes = Dictionary(uniqueKeysWithValues:
+        OpenEnrichment.rules.filter { !$0.1.isEmpty }.map { ($0.0, $0.1) })
+
+    private static let enrichmentPatterns: [(String, NSRegularExpression)] =
+        OpenEnrichment.rules.compactMap { name, _, pattern in
+            // Restrict upstream substring patterns to the start of a complete descriptor token.
+            guard let regex = try? NSRegularExpression(
+                pattern: #"^(?:\#(pattern))(?![\p{L}\p{N}])"#, options: .caseInsensitive
+            ) else { return nil }
+            return (name, regex)
+        }
+
+    private static func enrichedName(_ party: String) -> String? {
+        // Only strip a processor with its expected separator, within the same field.
+        let text = String(party.trimmingCharacters(in: .whitespaces).prefix(160))
+            .replacingOccurrences(
+                of: #"(?i)^(?:(?:SUMUP|SMP|SQ|LSP|LIGHTSPEED|3CPAYMENT|PAYPAL|PP|SP|CKO|VIVA) *\*|LS +|VISA *-) *"#,
+                with: "", options: .regularExpression
+            )
+        let range = NSRange(text.startIndex..., in: text)
+        var best: (name: String, length: Int)?
+        for (name, regex) in enrichmentPatterns {
+            let match = regex.rangeOfFirstMatch(in: text, options: .anchored, range: range)
+            if match.length > (best?.length ?? 0) { best = (name, match.length) }
+        }
+        return best?.name
     }
 
     private static let nonMunicipalityFollowers: Set<String> = [

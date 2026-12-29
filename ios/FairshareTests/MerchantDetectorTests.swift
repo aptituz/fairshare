@@ -111,6 +111,26 @@ extension MerchantDetectorTests {
 }
 
 extension MerchantDetectorTests {
+    func testOpenEnrichmentFallback() throws {
+        for (_, _, pattern) in OpenEnrichment.rules {
+            _ = try NSRegularExpression(pattern: pattern, options: .caseInsensitive)
+        }
+        for (text, merchant, type) in [
+            ("SUMUP *OMIO TEST", "Omio", "Reise"),
+            ("LS Zaya Club Beispiel", "Zaya Club", "Freizeit"), ("AER MALAGA FINANCIERA", "Aena - Málaga Airport", "Reise"),
+            ("MANOLO BAKES CC MUELL", "Manolo Bakes - Muelle Uno", "Bäckerei"),
+            ("7-ELEVEN 123", "7-Eleven", "Supermarkt"), ("CHATGPT *TEST", "OpenAI", "Digitaldienste")
+        ] {
+            let name = MerchantDetector.name(in: "Kartenzahlung\n" + text)
+            XCTAssertEqual(name, merchant, text)
+            XCTAssertEqual(name.flatMap(MerchantDetector.businessType), type, text)
+        }
+        for text in ["Überweisung\nClaude Beispiel\nOmio", "Kartenzahlung\nCITIBANK EUROPE",
+                     "Kartenzahlung\nBAU", "Überweisung\nBP Beispiel", "Kartenzahlung\nOmiohaus"] {
+            XCTAssertNil(MerchantDetector.name(in: text), text)
+        }
+    }
+
     func testPopeyes() {
         for text in ["POPEYES", "Popeyes Louisiana Kitchen"] {
             let name = MerchantDetector.name(in: "Kartenzahlung\n" + text + "/TEST")
