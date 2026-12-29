@@ -341,6 +341,10 @@ enum MerchantDetector {
         result["autowaschanlage"] = "Autowäsche"
         result["kindercafe"] = "Café"
         result["koffiesalon"] = "Café"
+        for token in ["hofladen", "bauernladen", "hofladenverkauf"] { result[token] = "Hofladen" }
+        result["vending"] = "Verkaufsautomat"
+        result["souvenir"] = "Einzelhandel"
+        result["souvenirs"] = "Einzelhandel"
         result["feinkost"] = "Feinkost"
         for token in ["metzgerei", "fleischerei"] { result[token] = "Metzgerei" }
         for token in ["stadtwerke"] { result[token] = "Versorgung" }
@@ -617,6 +621,30 @@ enum MerchantDetector {
         }
     }
 
+    private static let localNames: [String: [String: String]] = {
+        var index = [String: [String: String]]()
+        for (city, aliases, name, _) in GermanMerchants.localBrands {
+            for alias in aliases.split(separator: "|") {
+                index[city, default: [:]][String(alias)] = name
+            }
+        }
+        return index
+    }()
+
+    private static func localCardName(_ party: Substring) -> String? {
+        let fields = party.split(separator: "/", omittingEmptySubsequences: false)
+        guard fields.count >= 2 else { return nil }
+        let city = tokens(String(fields[1])).joined(separator: " ")
+            .replacingOccurrences(of: "duesseldorf", with: "dusseldorf")
+            .replacingOccurrences(of: "moenchengladb", with: "monchengladb")
+        var label = tokens(String(fields[0]))[...]
+        if let first = label.first, ["spc", "ccv", "sq"].contains(first) { label = label.dropFirst() }
+        let key = label.filter { !$0.allSatisfy(\.isNumber) }.joined(separator: " ")
+        if city == "dusseldorf", key == "mueller duesseldorf e",
+           label.contains(where: { $0.allSatisfy(\.isNumber) }) { return "Müller" }
+        return localNames[city]?[key]
+    }
+
     static func name(in details: String) -> String? {
         // PDF starts with a booking type. CSV separates counterparty and purpose with a middle dot.
         let fields = details.split(whereSeparator: { $0.isNewline || $0 == "·" })
@@ -626,7 +654,12 @@ enum MerchantDetector {
         guard let party = candidates.first else { return nil }
         let words = tokens(String(party))
         if words.first == "sumup", let merchant = sumUpName(party) { return merchant }
-        if isVisaExport(fields) {
+        let visa = isVisaExport(fields)
+        if visa || type.hasPrefix("kartenzahlung"), let local = localCardName(party) { return local }
+        if visa {
+            if words == ["oxfam"] { return "Oxfam" }
+            if words.starts(with: ["ziib", "vending", "automat"]) { return "ZIIB Vending" }
+            if words == ["hering", "sanikonzept"] { return "HERING Sanikonzept" }
             if words == ["sparkasse"] { return "Sparkasse" }
             if words == ["commerzbank"] { return "Commerzbank" }
             if words == ["action"] { return "Action" }

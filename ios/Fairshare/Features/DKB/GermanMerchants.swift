@@ -104,6 +104,61 @@ enum GermanMerchants {
         ("Lieferdienst", "Just Eat|Uber Eats"),
     ]
 
+    // A short card label is meaningful only in combination with the terminal city.
+    // City, label variants, display name, business type (empty when unknown).
+    static let localBrands: [(String, String, String, String)] = [
+        ("ratingen", "burgerhaus|buergerhaus|burgerhaus ratingen|buergerhaus ratingen", "Bürgerhaus Ratingen", "Restaurant"),
+        ("ratingen", "benninghoven|benninghofen|bauerngarten benninghoven", "Bauerngarten Benninghoven", "Hofladen"),
+        ("ratingen", "la barca", "La Barca", "Restaurant"),
+        ("ratingen", "il mondo|il mondo ratingen", "Il Mondo Ratingen", "Restaurant"),
+        ("ratingen", "auflaufer|auflaeufer", "Aufläufer", "Restaurant"),
+        ("ratingen", "haus der gastlichkeit", "Haus der Gastlichkeit", "Restaurant"),
+        ("ratingen", "la lintdorf badgastro|la lintorf badgastro", "La Lintorf", "Restaurant"),
+        ("ratingen", "edk t kels gastro", "EDEKA Kels Gastronomie", "Restaurant"),
+        ("ratingen", "ayasofya market", "Ayasofya Market", "Supermarkt"),
+        ("ratingen", "zentrum markt ratingen|zentrum markt", "Zentrum Markt", "Supermarkt"),
+        ("ratingen", "kochshop ratingen|kochshop", "Kochshop", "Einzelhandel"),
+        ("ratingen", "back bord m hlenb ckere|back bord muhlenbackerei", "Back Bord Mühlenbäckerei", "Bäckerei"),
+        ("ratingen", "cleanline autowaschanla|cleanline autowaschanlage", "Cleanline", "Autowäsche"),
+        ("ratingen", "markus stein haircompan|haircompany ratingen", "Haircompany Ratingen", "Friseur"),
+        ("ratingen", "buergerbuero tisch|burgerburo tisch", "Bürgerbüro Ratingen", "Behörde"),
+        ("dusseldorf", "dola pinet|dola pinet dola pinet|dolat pinet", "Dola Pinet", "Restaurant"),
+        ("dusseldorf", "gta duesseld arcaden|gta dusseldorf arcaden", "Guten Tag Apotheke Düsseldorf Arcaden", "Apotheke"),
+        ("dusseldorf", "pgv barbara tophofen|pgv tophofen", "PGV Tophofen", "Parken"),
+        ("monchengladb", "karla dressen", "Gastronomiebetrieb Karla Dreßen", "Restaurant"),
+        ("dusseldorf", "gut knittkuhle", "Gut Knittkuhle", "Restaurant"),
+        ("dusseldorf", "metro campus services g|metro campus services", "METRO Campus Services", ""),
+        ("dusseldorf", "flughafen duesseldorf|flughafen dusseldorf", "Flughafen Düsseldorf", "Reise"),
+        ("dusseldorf", "duesseldorf pp hbf|dusseldorf pp hbf", "Parkplatz Düsseldorf Hbf", "Parken"),
+        ("dusseldorf", "amt gartenamt aqua", "Aquazoo Düsseldorf", "Freizeit"),
+        ("dusseldorfl", "lagardere foodservice d", "Lagardère Foodservice", "Restaurant"),
+        ("berlin", "www yoko de", "Yoko Sushi", "Restaurant"),
+        ("mucke", "kasealm", "Käsealm", "Feinkost"),
+        ("monchengladb", "dressen und sohn", "Dreßen & Sohn", "Freizeit"),
+        ("pollensa", "mad donkey", "Mad Donkey", "Café"),
+        ("llotgeta", "pierino beach", "Pierino Beach", "Restaurant"),
+        ("soller", "fundacio jardi botanic", "Jardí Botànic de Sóller", "Freizeit"),
+        ("soller", "delicias food and drink", "Delicias Food & Drinks", "Restaurant"),
+        ("soller", "sa font", "Sa Font", "Restaurant"),
+        ("port soller", "fet a soller", "Fet a Sóller", "Feinkost"),
+        ("bunyola", "jardines y eventos alfa", "Jardines de Alfabia", "Freizeit"),
+        ("palma", "es trasto", "Es Trasto", "Restaurant"),
+        ("palma mallorc", "smap plaza mayor", "SMAP Plaça Major", "Parken"),
+        ("can picafort", "licores conce", "Licores Conce", "Getränkehandel"),
+        ("can picafort", "casa rivoli", "Casa Rívoli", "Einzelhandel"),
+        ("sa pobla", "moai son baulo", "MOAI Son Bauló", "Restaurant"),
+        ("s arenal", "bier konig arenal", "Bierkönig", "Freizeit"),
+        ("velp", "abc velp b v", "ABC Restaurant Velp", "Restaurant"),
+        ("egmond aan ze", "nautilus aan zee", "Nautilus aan Zee", "Restaurant"),
+        ("egmond aan ze", "rosarias", "Rosaria’s", "Restaurant"),
+        ("egmond aan ze", "firma bes", "Firma Bes", "Einzelhandel"),
+        ("amsterdam", "dutch pancake masters", "Dutch Pancake Masters", "Restaurant"),
+        ("amsterdam", "dutch gift shop", "Dutch Gift Shop", "Einzelhandel"),
+        ("amsterdam", "the rubbrduckstore|the rubber duck store", "The Rubber Duck Store", "Einzelhandel"),
+        ("tuitjenhorn", "stichting van blanc", "Van Blanckendaell Park", "Freizeit"),
+        ("la veuve", "cocooncenter web", "Cocooncenter", "Drogerie")
+    ]
+
     static let knownTypes: [String: String] = {
         let brands: [(type: String, names: String)] = [
             ("Supermarkt", "REWE|NORMA|SPAR|Perfetto|Picnic|EDEKA|ALDI|Lidl|Kaufland|PENNY|Netto|tegut|denn's Biomarkt|Alnatura"),
@@ -128,6 +183,7 @@ enum GermanMerchants {
             ("Sportgeschäft", "Decathlon"),
             ("Kosmetik", "Douglas"),
             ("Baumarkt", "toom"),
+            ("Secondhand", "Oxfam"),
             ("Babybedarf", "Geuther"),
             ("Freizeit", "Action House|Bruch Break Dance"),
             ("Babybedarf", "Kinderleicht Mettmann"),
@@ -149,6 +205,9 @@ enum GermanMerchants {
             ("Café", "Starbucks"),
         ]
         var result = [String: String]()
+        for (_, _, name, type) in localBrands where !type.isEmpty {
+            result[name.lowercased()] = type
+        }
         for group in groups + brands {
             for name in group.names.split(separator: "|") {
                 result[name.lowercased()] = group.type

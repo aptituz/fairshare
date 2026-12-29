@@ -491,6 +491,7 @@ enum TransactionCategorizer {
         "supermarkt": ["lebensmittel", "einkauf", "einkaufen", "supermarkt", "haushalt", "verpflegung", "nahrung", "essen"],
         "getränkehandel": ["lebensmittel", "getränke", "getraenke", "einkauf", "haushalt"],
         "bäckerei": ["lebensmittel", "bäcker", "baecker", "einkauf", "frühstück", "haushalt"],
+        "hofladen": ["lebensmittel", "einkauf", "haushalt"],
         "feinkost": ["lebensmittel", "einkauf", "haushalt"],
         "metzgerei": ["lebensmittel", "einkauf", "haushalt"],
         "rösterei": ["lebensmittel", "kaffee", "einkauf", "genuss", "haushalt"],
@@ -729,6 +730,9 @@ private struct MerchantLearning {
         let party = MerchantDetector.counterparty(booking.details)
         guard !party.isEmpty else { return nil }
         let learned = personal.match(party)
+        if learned == nil, detected == "Dola Pinet" {
+            return MerchantCorrection(name: "La Pineta", type: "Restaurant")
+        }
         let candidate = learned ?? detected ?? MerchantDetector.identityIndex.match(party)
         if candidate == nil, extracted == nil,
            let hint = MerchantDetector.providerSuggestion(booking.details) {

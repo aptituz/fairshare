@@ -272,7 +272,7 @@ private struct TransactionLeadingIcon: View {
         }
         let type = raw.lowercased()
         if type.contains("supermarkt") || type.contains("lebensmittel") || type.contains("feinkost")
-            || type.contains("kochbox") {
+            || type.contains("hofladen") || type.contains("kochbox") {
             return ("cart.fill", .blue)
         }
         if type.contains("getränk") {

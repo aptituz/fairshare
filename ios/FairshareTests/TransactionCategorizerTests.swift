@@ -582,6 +582,33 @@ extension TransactionCategorizerTests {
         XCTAssertNil(TransactionCategorizer.evaluate(bookings: [next], profile: profile)[0].recognitionSuggestion)
     }
 
+    func testLocalCardNamesRespectLocationAndSuggestBudgets() {
+        let categories = [CategoryResponse(id: 1, name: "Lebensmittel", type: .expense, rank: 1),
+                          CategoryResponse(id: 2, name: "Weggehen", type: .expense, rank: 2)]
+        for (text, name, type, budget) in [
+            ("Bürgerhaus/Ratingen", "Bürgerhaus Ratingen", "Restaurant", "Weggehen"),
+            ("Buergerhaus Ratingen/Ratingen", "Bürgerhaus Ratingen", "Restaurant", "Weggehen"),
+            ("Benninghofen/Ratingen", "Bauerngarten Benninghoven", "Hofladen", "Lebensmittel"),
+            ("BENNINGHOVEN/Ratingen", "Bauerngarten Benninghoven", "Hofladen", "Lebensmittel"),
+            ("Dola Pinet/Düsseldorf", "Dola Pinet", "Restaurant", "Weggehen")
+        ] {
+            let booking = DKBBooking(date: "2025-01-01", details: "Kartenzahlung\n" + text, cents: -100)
+            let items = TransactionCategorizer.evaluate(bookings: [booking], profile: CategorizationProfile())
+            let item = items[0]
+            XCTAssertEqual(item.detectedMerchant, name)
+            XCTAssertEqual(item.businessType, type)
+            XCTAssertNil(item.resolution)
+            if name == "Dola Pinet" { XCTAssertEqual(item.recognitionSuggestion?.name, "La Pineta") }
+            let suggestions = TransactionCategorizer.suggestions(
+                for: item, in: items, categories: categories, sharedBudgetItems: []
+            )
+            XCTAssertEqual(suggestions.first?.assignment.displayName(using: categories), budget)
+        }
+        XCTAssertNil(MerchantDetector.name(in: "Überweisung\nBenninghoven/Ratingen"))
+        XCTAssertNil(MerchantDetector.name(in: "Kartenzahlung\nBürgerhaus/Berlin"))
+        XCTAssertEqual(MerchantDetector.businessType(for: "Hofladen Beispiel"), "Hofladen")
+    }
+
     func testChildRelatedMerchantsSuggestChildrenWithoutAssigning() {
         for (text, name, type) in [
             ("SP.QOOKIE.BABY", "Qookie", "Babybedarf"),
