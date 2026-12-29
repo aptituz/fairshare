@@ -59,6 +59,7 @@ struct TransactionCategorizationSheet: View {
                 switch resolution.source {
                 case .manual:
                     initialScope = .singleBooking
+                case .counterparty: initialScope = .counterparty
                 case .account: initialScope = .account
                 case .creditor: initialScope = .creditor
                 case .merchantAmount:
@@ -92,6 +93,7 @@ struct TransactionCategorizationSheet: View {
         var scopes: [CategorizationScope] = [.singleBooking]
         if singleItem.booking.counterpartyIBAN != nil { scopes.append(.account) }
         if singleItem.booking.creditorID != nil { scopes.append(.creditor) }
+        if singleItem.booking.partyName != nil { scopes.append(.counterparty) }
         if singleItem.displayMerchant != nil { scopes.append(contentsOf: [.merchantAmount, .merchant]) }
         if singleItem.businessType != nil { scopes.append(.businessType) }
         return scopes
@@ -403,6 +405,9 @@ struct TransactionCategorizationSheet: View {
                     Text(Decimal(singleItem.booking.cents) / 100, format: .currency(code: "EUR"))
                         .font(.headline)
                 }
+                if let person = singleItem.personHint {
+                    Label(person, systemImage: "person.circle").font(.subheadline)
+                }
                 if let merchant = singleItem.displayMerchant {
                     Text(merchant).font(.body.bold())
                 }
@@ -633,6 +638,9 @@ struct TransactionCategorizationSheet: View {
         switch option {
         case .singleBooking:
             return "Nur diese Buchung"
+        case .counterparty:
+            let direction = item.booking.cents > 0 ? "von" : "an"
+            return "Immer " + direction + " „" + (item.booking.partyName ?? "") + "“"
         case .account: return "Immer für IBAN •••• " + String((item.booking.counterpartyIBAN ?? "").suffix(6))
         case .creditor: return "Immer für Gläubiger-ID •••• " + String((item.booking.creditorID ?? "").suffix(6))
         case .merchantAmount:
@@ -654,6 +662,8 @@ struct TransactionCategorizationSheet: View {
         switch option {
         case .singleBooking:
             return nil
+        case .counterparty:
+            return "Name laut Auszug · Nur auf diesem Gerät · Weitere Treffer: " + String(count)
         case .businessType:
             return "Ausgabenregeln erfassen auch Gutschriften dieser Branche. Einnahmenregeln gelten nur für Gutschriften."
         case .account, .creditor, .merchantAmount, .merchant:
@@ -696,6 +706,22 @@ struct CategorizationRulesView: View {
                     description: Text("Tippe auf eine Buchung, um Händler- oder Branchen-Regeln anzulegen.")
                 )
             } else {
+                let parties = (profile.counterpartyRules ?? [:]).keys.sorted()
+                if !parties.isEmpty {
+                    Section("Gegenparteien · Nur auf diesem Gerät") {
+                        ForEach(parties, id: \.self) { key in
+                            if let assignment = profile.counterpartyRules?[key] {
+                                let incoming = key.hasPrefix("in:")
+                                let title = (incoming ? "Von " : "An ") + String(key.dropFirst(incoming ? 3 : 4))
+                                ruleRow(title: title, assignment: assignment)
+                            }
+                        }
+                        .onDelete { offsets in
+                            for index in offsets { profile.counterpartyRules?.removeValue(forKey: parties[index]) }
+                            onSave()
+                        }
+                    }
+                }
                 let identifiers = (profile.identifierRules ?? [:]).keys.sorted()
                 if !identifiers.isEmpty {
                     Section("Konten und Gläubiger") {

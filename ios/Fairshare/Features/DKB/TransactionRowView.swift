@@ -159,6 +159,9 @@ struct TransactionRowView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
+                if let person = item.personHint {
+                    Label(person, systemImage: "person.circle").font(.caption).foregroundStyle(.secondary)
+                }
                 if let hint = item.recognitionSuggestion, !isSelecting {
                     Label("Vorschlag: " + [hint.name, hint.type].compactMap { $0 }.joined(separator: " · "),
                           systemImage: "sparkles")

@@ -719,3 +719,45 @@ extension TransactionCategorizerTests {
         XCTAssertEqual(credits.map { $0.resolution?.assignment }, [income, income, nil, nil, .ignored])
     }
 }
+
+extension TransactionCategorizerTests {
+    func testLocalPartyRuleUsesStatementNameAndDirection() throws {
+        let bookings = [
+            DKBBooking(date: "2025-01-01", details: "Gutschrift\nMira Muster\nTest A", cents: 100),
+            DKBBooking(date: "2025-02-01", details: "MIRA   MUSTER · Test B", cents: 999),
+            DKBBooking(date: "2025-02-01", details: "Überweisung\nMira Muster", cents: -100),
+            DKBBooking(date: "2025-02-01", details: "Andere Firma · Mira Muster", cents: 100)
+        ]
+        var profile = CategorizationProfile()
+        let rows = TransactionCategorizer.evaluate(bookings: bookings, profile: profile)
+        XCTAssertEqual(TransactionCategorizer.otherMatchingCount(for: rows[0], scope: .counterparty, in: rows, profile: profile), 1)
+        TransactionCategorizer.apply(assignment: gifts, scope: .counterparty, to: rows[0], in: &profile)
+        XCTAssertEqual(profile.ruleCount, 1)
+        XCTAssertTrue(ClassificationRuleSync.localRules(from: profile).isEmpty)
+        let saved = try JSONDecoder().decode(CategorizationProfile.self, from: JSONEncoder().encode(profile))
+        let after = TransactionCategorizer.evaluate(bookings: bookings, profile: saved)
+        XCTAssertEqual(after.map { $0.resolution?.source }, [.counterparty, .counterparty, nil, nil])
+        profile.bookingOverrides[rows[1].key] = .ignored
+        XCTAssertEqual(TransactionCategorizer.resolved(rows[1], profile)?.assignment, .ignored)
+        profile.restoreEdits(from: CategorizationProfile())
+        XCTAssertEqual(profile.ruleCount, 0)
+    }
+
+    func testFairsharePersonUsesUniqueAccountOrPossibleFullName() {
+        let people = [PersonResponse(id: 1, name: "Mira Muster", username: "test", hasPassword: false)]
+        let account = BankAccountResponse(id: 2, name: "Test", ownerId: 1, startDate: nil, endDate: nil, iban: "DE09 000000000000000001")
+        var row = DKBBooking(date: "2025-01-01", details: "Gutschrift\nMuster, Mira", cents: 100)
+        XCTAssertTrue(row.fairsharePerson(people, accounts: [])?.contains("Möglicherweise") == true)
+        XCTAssertNil(row.fairsharePerson(people + people, accounts: []))
+        row.counterpartyIBAN = account.normalizedIBAN
+        XCTAssertEqual(row.fairsharePerson(people, accounts: [account]), "Fairshare · Mira Muster (IBAN)")
+        XCTAssertNil(row.fairsharePerson(people, accounts: [account, account]))
+        let shared = BankAccountResponse(id: 3, name: "Gemeinsam", ownerId: nil, startDate: nil, endDate: nil, iban: account.iban)
+        XCTAssertNil(row.fairsharePerson(people, accounts: [shared]))
+        row.statementParty = ""
+        XCTAssertNil(row.partyRuleKey)
+        row.statementParty = "Mira"
+        row.counterpartyIBAN = nil
+        XCTAssertNil(row.fairsharePerson(people, accounts: []))
+    }
+}

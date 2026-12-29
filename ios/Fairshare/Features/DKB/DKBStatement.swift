@@ -23,6 +23,8 @@ struct DKBBooking: Codable, Hashable, Sendable {
     let cents: Int64
     var ledgerID: UUID?
     var reference: String?
+    // Empty means the CSV explicitly had no counterparty. Older rows use details.
+    var statementParty: String?
     var counterpartyIBAN: String?
     var creditorID: String?
 
@@ -67,6 +69,7 @@ struct DKBBooking: Codable, Hashable, Sendable {
     var content: Self {
         var copy = self
         copy.ledgerID = nil
+        copy.statementParty = nil
         return copy
     }
 }
@@ -176,6 +179,10 @@ struct DKBStatement: Codable, Sendable {
                 .filter { !$0.isEmpty }.joined(separator: " · ")
             guard !details.isEmpty else { throw Failure.row }
             var booking = try DKBBooking(date: date(fields[day]), details: details, cents: cents)
+            let party = fields[cents < 0 ? credit : debit]
+            if party.isEmpty || party.contains("/") || party.contains("·") || party.contains("\n") {
+                booking.statementParty = party
+            }
             booking.counterpartyIBAN = header.firstIndex(of: "IBAN").flatMap { DKBBooking.validIBAN(fields[$0], excluding: iban) }
             booking.creditorID = header.firstIndex(of: "Gläubiger-ID").flatMap { DKBBooking.creditor(fields[$0]) }
             if let index = header.firstIndex(of: "Kundenreferenz") {

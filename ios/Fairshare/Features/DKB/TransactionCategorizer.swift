@@ -70,6 +70,7 @@ enum CategorizationSource: Equatable, Sendable {
     case manual
     case account
     case creditor
+    case counterparty
     case merchantAmount
     case merchant
     case businessType
@@ -79,6 +80,7 @@ enum CategorizationSource: Equatable, Sendable {
         case .manual: return "Manuell"
         case .account: return "IBAN-Regel"
         case .creditor: return "Gläubiger-ID-Regel"
+        case .counterparty: return "Gegenpartei-Regel"
         case .merchantAmount: return "Empfänger/Absender + Betrag"
         case .merchant: return "Händler-Regel"
         case .businessType: return "Branchen-Regel"
@@ -90,6 +92,7 @@ enum CategorizationScope: String, CaseIterable, Identifiable, Sendable {
     case singleBooking
     case account
     case creditor
+    case counterparty
     case merchantAmount
     case merchant
     case businessType
@@ -130,6 +133,7 @@ struct CategorizationProfile: Codable, Equatable, Sendable {
     var corrections: [String: MerchantCorrection]?
 
     var bookingOverrides: [String: CategoryAssignment] = [:]
+    var counterpartyRules: [String: CategoryAssignment]?
     var identifierRules: [String: CategoryAssignment]?
     var amountRules: [String: MerchantAmountRule]?
     var merchantRules: [String: CategoryAssignment] = [:]
@@ -146,13 +150,15 @@ struct CategorizationProfile: Codable, Equatable, Sendable {
     var pendingBankAccountLink: Bool?
 
     var ruleCount: Int {
-        merchantRules.count + businessTypeRules.count + (amountRules?.count ?? 0) + (identifierRules?.count ?? 0)
+        let general = merchantRules.count + businessTypeRules.count
+        return general + (counterpartyRules?.count ?? 0) + (amountRules?.count ?? 0) + (identifierRules?.count ?? 0)
     }
 
     mutating func restoreEdits(from previous: Self) {
         // Undo affects user edits only. Keep the latest account binding and remote baseline.
         bookingOverrides = previous.bookingOverrides
         corrections = previous.corrections
+        counterpartyRules = previous.counterpartyRules
         identifierRules = previous.identifierRules
         amountRules = previous.amountRules
         merchantRules = previous.merchantRules
@@ -194,6 +200,7 @@ struct CategorizedBooking: Identifiable, Equatable, Sendable {
     let extractedBusiness: String?
     let businessType: String?
     let resolution: CategorizationResolution?
+    var personHint: String? = nil
     var recognitionSuggestion: MerchantCorrection? = nil
 
     var id: String { key }
@@ -299,7 +306,9 @@ enum TransactionCategorizer {
         bookings: [DKBBooking],
         profile: CategorizationProfile,
         categories: [CategoryResponse]? = nil,
-        budgets: [BudgetItemResponse] = []
+        budgets: [BudgetItemResponse] = [],
+        persons: [PersonResponse] = [],
+        accounts: [BankAccountResponse] = []
     ) -> [CategorizedBooking] {
         let catalog = categories.map { values in
             Dictionary(uniqueKeysWithValues: values.compactMap { category in category.id.map { ($0, category) } })
@@ -321,6 +330,7 @@ enum TransactionCategorizer {
                 categories: catalog,
                 budgets: budgets
             )
+            let person = booking.fairsharePerson(persons, accounts: accounts)
             return CategorizedBooking(
                 key: key,
                 booking: booking,
@@ -328,7 +338,8 @@ enum TransactionCategorizer {
                 extractedBusiness: extracted,
                 businessType: type,
                 resolution: resolution,
-                recognitionSuggestion: correction == nil ? learning.suggest(
+                personHint: person,
+                recognitionSuggestion: correction == nil && person == nil ? learning.suggest(
                     booking, detected: detected, extracted: extracted, type: type
                 ) : nil
             )
@@ -366,6 +377,9 @@ enum TransactionCategorizer {
         if let creditor = booking.creditorID, let assignment = profile.identifierRules?["ID:" + creditor], allowed(assignment) {
             return CategorizationResolution(assignment: assignment, source: .creditor)
         }
+        if let party = booking.partyRuleKey, let assignment = profile.counterpartyRules?[party] {
+            return CategorizationResolution(assignment: assignment, source: .counterparty)
+        }
         if let merchant, let assignment = profile.merchantRules[normalizedKey(merchant)], allowed(assignment) {
             return CategorizationResolution(assignment: assignment, source: .merchant)
         }
@@ -388,6 +402,9 @@ enum TransactionCategorizer {
         }
         switch scope {
         case .singleBooking: return
+        case .counterparty:
+            if profile.counterpartyRules == nil { profile.counterpartyRules = [:] }
+            profile.counterpartyRules?[key] = assignment
         case .account, .creditor:
             if profile.identifierRules == nil { profile.identifierRules = [:] }
             profile.identifierRules?[key] = assignment
@@ -416,6 +433,7 @@ enum TransactionCategorizer {
     private static func ruleKey(_ scope: CategorizationScope, _ item: CategorizedBooking) -> String? {
         switch scope {
         case .singleBooking: return nil
+        case .counterparty: return item.booking.partyRuleKey
         case .account: return item.booking.counterpartyIBAN.map { "IBAN:" + $0 }
         case .creditor: return item.booking.creditorID.map { "ID:" + $0 }
         case .merchantAmount: return item.displayMerchant.map { MerchantAmountRule.key($0, item.booking.cents) }
@@ -456,6 +474,7 @@ enum TransactionCategorizer {
         let source: CategorizationSource
         switch scope {
         case .singleBooking: return 0
+        case .counterparty: source = .counterparty
         case .merchantAmount: source = .merchantAmount
         case .account: source = .account
         case .creditor: source = .creditor
@@ -752,7 +771,7 @@ struct MerchantReviewQueue {
     var confirmedTypes = 0
 
     init(_ items: [CategorizedBooking], profile: CategorizationProfile) {
-        let byKey = Dictionary(grouping: items) { TransactionCategorizer.correctionKey($0.booking) }
+        let byKey = Dictionary(grouping: items.filter { $0.personHint == nil }) { TransactionCategorizer.correctionKey($0.booking) }
         var buckets: [String: [CategorizedBooking]] = [:]
         for (key, rows) in byKey where !key.isEmpty {
             let edit = profile.corrections?[key]
@@ -831,7 +850,7 @@ extension CategorizationProfile {
         let rows = Dictionary(grouping: items) { TransactionCategorizer.correctionKey($0.booking) }
         for (key, edit) in edits {
             var result = edit
-            if let item = rows[key]?.first,
+            if let item = rows[key]?.first, item.personHint == nil,
                let descriptor = MerchantExample.scrub(MerchantDetector.counterparty(item.booking.details)),
                let name = MerchantExample.scrub(edit.name) {
                 let party = MerchantDetector.counterparty(item.booking.details)
@@ -860,3 +879,37 @@ extension CategorizationProfile {
     }
 }
 #endif
+
+extension DKBBooking {
+    var partyName: String? {
+        let raw = statementParty ?? MerchantDetector.counterparty(details)
+        let name = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard name.contains(where: \.isLetter), cents != 0 else { return nil }
+        return name
+    }
+
+    var partyRuleKey: String? {
+        partyName.map { (cents > 0 ? "in:" : "out:") + $0.lowercased() }
+    }
+
+    func fairsharePerson(_ people: [PersonResponse], accounts: [BankAccountResponse]) -> String? {
+        if let iban = counterpartyIBAN {
+            let compact = iban.filter { !$0.isWhitespace }.uppercased()
+            let matches = accounts.filter { $0.normalizedIBAN == compact }
+            if !matches.isEmpty {
+                guard matches.count == 1, let id = matches.first?.ownerId,
+                      let person = people.first(where: { $0.id == id }) else { return nil }
+                return "Fairshare · " + person.name + " (IBAN)"
+            }
+        }
+        guard let partyName else { return nil }
+        func words(_ name: String) -> [String] {
+            name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init).sorted()
+        }
+        let parts = words(partyName)
+        guard parts.count >= 2 else { return nil }
+        let matches = people.filter { words($0.name) == parts }
+        guard matches.count == 1, let person = matches.first else { return nil }
+        return "Möglicherweise " + person.name + " (Namensgleichheit)"
+    }
+}

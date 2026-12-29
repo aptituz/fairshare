@@ -100,7 +100,8 @@ struct DKBImportView: View {
 
     private func refresh() {
         let bookings = (ledger?.bookings ?? []) + (preview?.bookings ?? [])
-        allItems = TransactionCategorizer.evaluate(bookings: bookings, profile: profile, categories: store.categories, budgets: budgets)
+        allItems = TransactionCategorizer.evaluate(bookings: bookings, profile: profile, categories: store.categories, budgets: budgets,
+                                                  persons: store.persons, accounts: store.bankAccounts)
         history = AssignmentHistory(allItems)
     }
 
@@ -108,7 +109,7 @@ struct DKBImportView: View {
         let keys = newKeys
         return allItems.filter { item in
             (preview == nil || keys.contains(item.key)) && (month.isEmpty || item.booking.date.hasPrefix(month)) &&
-            (query.isEmpty || [item.displayMerchant, item.businessType, item.booking.details, item.booking.date,
+            (query.isEmpty || [item.displayMerchant, item.businessType, item.personHint, item.booking.details, item.booking.date,
                                String(format: "%.2f", Double(item.booking.cents) / 100)]
                 .compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(query.replacingOccurrences(of: ",", with: ".")) })
         }
@@ -439,6 +440,8 @@ struct DKBImportView: View {
                 }
             }
         }
+        .onChange(of: store.persons) { _, _ in refresh() }
+        .onChange(of: store.bankAccounts) { _, _ in refresh() }
         .onChange(of: store.categories) { _, _ in refresh() }
         .onChange(of: budgets) { _, _ in refresh() }
         .task(id: owner) { await reloadPersonalBudgets() }
