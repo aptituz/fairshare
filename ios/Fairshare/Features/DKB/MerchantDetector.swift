@@ -9,7 +9,7 @@ enum MerchantDetector {
         ("HEM Tankstelle", ["hem station", "hem tank", "hem ts"]),
         ("BFT Tankstelle", ["bft station", "bft tank", "bft ts"]),
         ("McPaper", ["mc paper", "mcpaperag"]),
-        ("Schley’s Blumenparadies", ["schleys blumenparadies", "schley blumenparadies", "schleys blumenparad", "schley s blumenparad"]),
+        ("Schley’s Blumenparadies", ["schleys blumenparadie", "schleys blumenparadies", "schley blumenparadies", "schleys blumenparad", "schley s blumenparad"]),
         ("büroshop24", ["bueroshop 24", "buroshop 24"]),
         ("EasyPark", ["easy park"]), ("ParkNow", ["park now"]), ("ParkDepot", ["park depot"]),
         ("PayByPhone", ["pay by phone"]), ("Q Park", ["qpark"]),
@@ -204,19 +204,28 @@ enum MerchantDetector {
         return result
     }()
 
+    // The turnover PDF puts the card marker after the counterparty instead of before it.
+    private static func isVisaExport(_ lines: [Substring]) -> Bool {
+        guard lines.count >= 2, let first = lines.first, let last = lines.last,
+              !bookingHeadings.contains(tokens(String(first)).prefix(2).joined(separator: " "))
+        else { return false }
+        return last.wholeMatch(of: #/(?i)VISA Debitkartenumsatz vom \d{2}\.\d{2}\.\d{4}/#) != nil
+    }
+
     static func extractedBusiness(in details: String) -> String? {
         let lines = details.split(whereSeparator: { $0.isNewline || $0 == "·" })
         guard let first = lines.first else { return nil }
         let heading = tokens(String(first)).joined(separator: " ")
-        let card = heading.hasPrefix("kartenzahlung")
+        let export = isVisaExport(lines)
+        let card = export || heading.hasPrefix("kartenzahlung")
         let directDebit = heading == "basislastschrift"
         guard card || directDebit, lines.count > 1 else { return nil }
         // DKB uses dots as spaces and a slash before the location and card metadata.
-        let field = lines[1].prefix { $0 != "/" }
+        let field = lines[export ? 0 : 1].prefix { $0 != "/" }
         var words = field.split(whereSeparator: { ". *#;:".contains($0) }).map(String.init)
         guard let prefix = words.first?.lowercased() else { return nil }
         let processors = ["paypal", "sumup", "adyen", "stripe", "mollie", "klarna", "zettle", "izettle"]
-        if processors.contains(prefix) {
+        if processors.contains(prefix) || (export && ["sq", "spc", "ccv", "ls", "sp"].contains(prefix)) {
             guard card else { return nil }
             words.removeFirst()
         }
@@ -231,6 +240,10 @@ enum MerchantDetector {
         let name = words.joined(separator: " ")
         guard (3...55).contains(name.count), name.filter(\.isLetter).count >= 3,
               name.range(of: #"[0-9]{4}|@|https"#, options: .regularExpression) == nil else { return nil }
+        // Avoid promoting a person, a lone city or an opaque terminal label to a business.
+        if export && suffix == nil {
+            guard words.count >= 2, businessType(for: name) != nil else { return nil }
+        }
         return name
     }
 
@@ -264,6 +277,14 @@ enum MerchantDetector {
                       "parkgebuehr", "parkgebuehren", "handyparken", "parkraum", "parkdeck", "parkhauser"] { result[token] = "Parken" }
         for token in ["supermarkt", "supermarket", "supermarkets", "supermercado", "supermercados",
                  "supermercat", "supermercats", "biomarkt"] { result[token] = "Supermarkt" }
+        for token in ["freibad", "hallenbad", "allwetterbad", "parkbad", "aquarium", "zeeaquarium", "zooparc"] {
+            result[token] = "Freizeit"
+        }
+        result["parkenklinikum"] = "Parken"
+        result["parkeren"] = "Parken"
+        result["autowaschanlage"] = "Autowäsche"
+        result["kindercafe"] = "Café"
+        result["koffiesalon"] = "Café"
         result["feinkost"] = "Feinkost"
         for token in ["metzgerei", "fleischerei"] { result[token] = "Metzgerei" }
         for token in ["stadtwerke"] { result[token] = "Versorgung" }
@@ -511,6 +532,21 @@ enum MerchantDetector {
         let candidates = fields.dropFirst(bookingHeadings.contains(type) ? 1 : 0)
         guard let party = candidates.first else { return nil }
         let words = tokens(String(party))
+        if isVisaExport(fields) {
+            if words == ["sparkasse"] { return "Sparkasse" }
+            if words == ["commerzbank"] { return "Commerzbank" }
+            if words == ["action"] { return "Action" }
+            if words == ["dhl"] { return "DHL" }
+            if words == ["dunkin"] { return "Dunkin Donuts" }
+            if ["mueller", "muller"].contains(words.first ?? ""), words.count >= 3,
+               words[1].allSatisfy(\.isLetter), words[2].wholeMatch(of: #/[0-9]{3,6}/#) != nil {
+                return "Müller"
+            }
+            if words.starts(with: ["palma", "de", "mallorca", "aquar"]) { return "Palma Aquarium" }
+        }
+        if words.starts(with: ["westdeutscher", "rundfunk"]) { return "Westdeutscher Rundfunk" }
+        if words == ["apple", "service", "paypal"] { return "Apple" }
+        if words == ["logpayfinan", "paypal"] { return "LogPay" }
         if let agency = agencyName(words) { return agency }
         if let special = ambiguousName(words, type: type) { return special }
         let transliterated = transliteratedTokens(String(party))

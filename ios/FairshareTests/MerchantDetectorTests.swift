@@ -131,6 +131,30 @@ extension MerchantDetectorTests {
         }
     }
 
+    func testTurnoverCardMerchantExtraction() {
+        let marker = "\nKarte 0000\nVISA Debitkartenumsatz vom 14.02.2025"
+        for (text, name, type) in [
+            ("SUMUP..RESTAURANT.TEST/ORT", "RESTAURANT TEST", "Restaurant"),
+            ("Parkhaus Musterplatz", "Parkhaus Musterplatz", "Parken"),
+            ("SPC.Koffiesalon.Beispiel", "Koffiesalon Beispiel", "Café")
+        ] {
+            let extracted = MerchantDetector.extractedBusiness(in: text + marker)
+            XCTAssertEqual(extracted, name)
+            XCTAssertEqual(extracted.flatMap(MerchantDetector.businessType), type)
+        }
+        for text in ["Max Beispiel", "TESTSTADT", "PAYPAL *123456", "Überweisung\nCafe Test"] {
+            XCTAssertNil(MerchantDetector.extractedBusiness(in: text + marker))
+        }
+        XCTAssertNil(MerchantDetector.extractedBusiness(in: "Cafe Test\nRechnung"))
+        XCTAssertNil(MerchantDetector.name(in: "Überweisung\nAction"))
+        XCTAssertNil(MerchantDetector.name(in: "Überweisung\nSparkasse"))
+        XCTAssertEqual(MerchantDetector.name(in: "Action" + marker), "Action")
+        XCTAssertEqual(MerchantDetector.name(in: "DHL" + marker), "DHL")
+        XCTAssertEqual(MerchantDetector.name(in: "MUELLER.MUSTERSTADT.5678" + marker), "Müller")
+        XCTAssertEqual(MerchantDetector.name(in: "ALBERT.HEIJN.123" + marker), "Albert Heijn")
+        XCTAssertEqual(MerchantDetector.name(in: "InterRisk Versicherung"), "InterRisk")
+    }
+
     func testPopeyes() {
         for text in ["POPEYES", "Popeyes Louisiana Kitchen"] {
             let name = MerchantDetector.name(in: "Kartenzahlung\n" + text + "/TEST")

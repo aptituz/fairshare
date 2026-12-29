@@ -7,6 +7,20 @@ enum GermanMerchants {
     // Match distinctive names literally, including punctuation-separated and joined spellings.
     // Generic names require additional business context.
     static let groups: [(type: String, names: String)] = [
+        ("Supermarkt", "Albert Heijn|Akzenta"),
+        ("Versicherung", "InterRisk"),
+        ("Unterkunft", "EuroParcs|Mercure|Fergus Style"),
+        ("Freizeit", "ATG Entertainment|Monkey Town|Palma Aquarium|ZooParc Overloon|Burgers’ Zoo"),
+        ("Einzelhandel", "ALE-HOP|Dille & Kamille|Photo Porst"),
+        ("Babybedarf", "baby-walz|babymarkt|Baby Kochs"),
+        ("Elektronik", "Johann Wittmer|Electropapa"),
+        ("Digitaldienste", "Buhl Data Service"),
+        ("Streaming", "Vimeo"),
+        ("Sportgeschäft", "Bergzeit"),
+        ("Onlinehandel", "momox|Ersatzteilshop"),
+        ("Restaurant", "Aramark|Bob & Mary"),
+        ("Finanzdienstleistung", "LogPay"),
+        ("Freizeit", "Ferrocarril de Sóller"),
         ("Feinkost", "Exotica Feinkost"),
         ("Supermarkt", "Mercadona|Carrefour|Eroski|HiperDino|Alcampo|Eurospar|Interspar|Marktkauf|Globus Markthalle|K+K Markt|Konsum Leipzig|HIT Markt|Combi Verbrauchermarkt|famila|nahkauf|E center|Norma Filiale|NP Markt|Netto Marken-Discount"),
         ("Getränkehandel", "Trinkgut|Getränke Hoffmann|Getränke Quelle|FRISTO|Hol ab Getränkemarkt"),
@@ -112,6 +126,7 @@ enum GermanMerchants {
             ("Sportgeschäft", "Decathlon"),
             ("Kosmetik", "Douglas"),
             ("Baumarkt", "toom"),
+            ("Finanzdienstleistung", "Sparkasse|Commerzbank"),
             ("Einzelhandel", "Tchibo|Action"),
             ("Versicherung", "LVM"),
             ("Energie", "Vattenfall|E.ON"),
