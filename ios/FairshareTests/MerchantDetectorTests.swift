@@ -155,6 +155,25 @@ extension MerchantDetectorTests {
         XCTAssertEqual(MerchantDetector.name(in: "InterRisk Versicherung"), "InterRisk")
     }
 
+    func testSumUpUsesCityForAmbiguousBusinesses() {
+        for (text, name, type) in [
+            ("Kinderleicht/Mettmann", "Kinderleicht Mettmann", "Babybedarf"),
+            ("Siam Orchidee/Ratingen", "Siam-Orchidee Thai-Massage", "Wellness"),
+            ("Shiraz/Aachen", "Shiraz Restaurant", "Restaurant"),
+            ("Action House/Mönchengladbach", "Action House", "Freizeit"),
+            ("Break Dance/Duesseldorf", "Bruch Break Dance", "Freizeit"),
+            ("Simons Brotkörbchen/Düsseldorf", "Simons Brotkörbchen", "Bäckerei"),
+            ("Cafe Alma am Mariendom/Velbert", "Café Alma am Mariendom", "Café")
+        ] {
+            let detected = MerchantDetector.name(in: "Kartenzahlung\nSumUp * " + text + "/DE")
+            XCTAssertEqual(detected, name)
+            XCTAssertEqual(detected.flatMap(MerchantDetector.businessType), type)
+        }
+        XCTAssertNil(MerchantDetector.name(in: "SumUp * Kinderleicht/Beispielstadt"))
+        XCTAssertNil(MerchantDetector.name(in: "Shiraz/Aachen"))
+        XCTAssertNil(MerchantDetector.providerSuggestion("SumUp * Siam Orchidee")?.type)
+    }
+
     func testFairgroundOperatorRequiresBusinessContext() {
         for text in ["SumUp * Harry Bruchs Sch/TEST", "Harry Bruch’s Schwarzwaldchristel UG"] {
             let name = MerchantDetector.name(in: text)

@@ -262,7 +262,7 @@ enum MerchantDetector {
         switch key {
         case let s where s.contains("brotkorb") || s.hasSuffix(" brotkor"): hint = "Bäckerei"
         case let s where s.contains("kochshop") || s.contains("gift shop"): hint = "Einzelhandel"
-        case let s where s.hasSuffix(" catering") || s.hasPrefix("siam orchidee"): hint = "Restaurant"
+        case let s where s.hasSuffix(" catering"): hint = "Restaurant"
         default: hint = nil
         }
         return (name, hint)
@@ -580,6 +580,41 @@ enum MerchantDetector {
         return nil
     }
 
+    // Short terminal labels are ambiguous outside their registered city.
+    private static func sumUpName(_ field: Substring) -> String? {
+        let parts = field.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count >= 2 else { return nil }
+        let label = tokens(String(parts[0])).dropFirst().joined(separator: " ")
+        let city = tokens(String(parts[1])).first?.replacingOccurrences(of: "ue", with: "u")
+            .replacingOccurrences(of: "oe", with: "o")
+        switch city {
+        case "dusseldorf":
+            switch label {
+            case "break dance": return "Bruch Break Dance"
+            case "simons brotkor", "simons brotkorbc", "simons brotkorbchen": return "Simons Brotkörbchen"
+            case "die kaffee priv", "die kaffee privatrosterei": return "Die Kaffee Privatrösterei"
+            case "haiky asian foo", "haiky asian food": return "Haiky Asian Food"
+            default: return nil
+            }
+        case "monchengladba", "monchengladbach":
+            return label == "action house" ? "Action House" : nil
+        case "mettmann" where label == "kinderleicht": return "Kinderleicht Mettmann"
+        case "ratingen":
+            switch label {
+            case "brotkorb": return "Bäckerei Brotkorb"
+            case "siam orchidee th", "siam orchidee thai", "siam orchidee": return "Siam-Orchidee Thai-Massage"
+            case "teamore": return "teAmore"
+            default: return nil
+            }
+        case "velbert" where label == "cafe alma am ma" || label == "cafe alma am mariendom":
+            return "Café Alma am Mariendom"
+        case "aachen" where label == "shiraz": return "Shiraz Restaurant"
+        case "mulheim" where ["stadtdienste w", "stadtdienste win", "stadtdienste windhagen"].contains(label):
+            return "Stadtdienste Windhagen"
+        default: return nil
+        }
+    }
+
     static func name(in details: String) -> String? {
         // PDF starts with a booking type. CSV separates counterparty and purpose with a middle dot.
         let fields = details.split(whereSeparator: { $0.isNewline || $0 == "·" })
@@ -588,6 +623,7 @@ enum MerchantDetector {
         let candidates = fields.dropFirst(bookingHeadings.contains(type) ? 1 : 0)
         guard let party = candidates.first else { return nil }
         let words = tokens(String(party))
+        if words.first == "sumup", let merchant = sumUpName(party) { return merchant }
         if isVisaExport(fields) {
             if words == ["sparkasse"] { return "Sparkasse" }
             if words == ["commerzbank"] { return "Commerzbank" }
