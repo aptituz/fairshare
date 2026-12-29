@@ -543,6 +543,8 @@ enum TransactionCategorizer {
         "elektronik": ["elektronik", "technik", "computer", "hardware", "elektrogeräte", "anschaffungen", "haushalt"],
         "buchhandlung": ["bücher", "buecher", "freizeit", "bildung", "geschenke"],
         "spielwaren": ["kinder", "spielzeug", "geschenke", "familie"],
+        "kinderbedarf": ["kinder", "familie", "baby"],
+        "secondhand": ["secondhand", "kleidung", "bekleidung"],
         "babybedarf": ["kinder", "baby", "familie"],
         "tierarzt": ["tiere", "haustier", "tierarzt", "hund", "katze"],
         "tierbedarf": ["tiere", "haustier", "futter", "hund", "katze"],

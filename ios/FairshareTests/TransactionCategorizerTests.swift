@@ -582,6 +582,34 @@ extension TransactionCategorizerTests {
         XCTAssertNil(TransactionCategorizer.evaluate(bookings: [next], profile: profile)[0].recognitionSuggestion)
     }
 
+    func testChildRelatedMerchantsSuggestChildrenWithoutAssigning() {
+        for (text, name, type) in [
+            ("SP.QOOKIE.BABY", "Qookie", "Babybedarf"),
+            ("Geuther - PayPal", "Geuther", "Babybedarf"),
+            ("Baby Kochs", "Baby Kochs", "Babybedarf"),
+            ("Zettle..Lolle...Bolle", "Lolle & Bolle", "Kinderbedarf"),
+            ("Lolle und Bolle", "Lolle & Bolle", "Kinderbedarf"),
+            ("Mollie * Klebekerlchen", "Klebekerlchen", "Kinderbedarf"),
+            ("Kinder.Klassiker", "Kinder-Klassiker", "Spielwaren")
+        ] {
+            let booking = DKBBooking(date: "2025-01-01", details: text, cents: -100)
+            let items = TransactionCategorizer.evaluate(bookings: [booking], profile: CategorizationProfile())
+            let item = items[0]
+            XCTAssertEqual(item.detectedMerchant, name, text)
+            XCTAssertEqual(item.businessType, type, text)
+            XCTAssertNil(item.resolution)
+            let suggestions = TransactionCategorizer.suggestions(
+                for: item, in: items, categories: [.init(id: 1, name: "Kinder", type: .expense, rank: 1)],
+                sharedBudgetItems: []
+            )
+            XCTAssertEqual(suggestions.first?.assignment, .category(id: 1, name: "Kinder"), text)
+        }
+        XCTAssertNil(MerchantDetector.name(in: "Überweisung\nAlex Geuther"))
+        XCTAssertNil(MerchantDetector.name(in: "Kinderleicht"))
+        XCTAssertEqual(MerchantDetector.name(in: "Rock.und.Rolli"), "Rock und Rolli")
+        XCTAssertEqual(MerchantDetector.businessType(for: "Rock und Rolli"), "Secondhand")
+    }
+
     func testProviderHintsRequireConfirmation() {
         var profile = CategorizationProfile()
         profile.merchantRules["tripper"] = groceries

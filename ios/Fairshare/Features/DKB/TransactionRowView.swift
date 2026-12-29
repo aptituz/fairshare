@@ -341,7 +341,7 @@ private struct TransactionLeadingIcon: View {
         if type.contains("mode") || type.contains("handel") || type.contains("einrichtung")
             || type.contains("baumarkt") || type.contains("spielwaren") || type.contains("buch")
             || type.contains("bastel") || type.contains("baby") || type.contains("garten")
-            || type.contains("post") {
+            || type.contains("post") || type.contains("kinderbedarf") || type.contains("secondhand") {
             return ("bag.fill", .purple)
         }
         return ("storefront.fill", .accentColor)

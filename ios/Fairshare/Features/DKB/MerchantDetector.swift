@@ -8,6 +8,7 @@ enum MerchantDetector {
         ("star Tankstelle", ["startankstelle", "star station", "star tank", "star ts"]),
         ("HEM Tankstelle", ["hem station", "hem tank", "hem ts"]),
         ("BFT Tankstelle", ["bft station", "bft tank", "bft ts"]),
+        ("Lolle & Bolle", ["lolle und bolle"]), ("Rock und Rolli", ["rock rolli"]),
         ("McPaper", ["mc paper", "mcpaperag"]),
         ("Schley’s Blumenparadies", ["schleys blumenparadie", "schleys blumenparadies", "schley blumenparadies", "schleys blumenparad", "schley s blumenparad"]),
         ("büroshop24", ["bueroshop 24", "buroshop 24"]),
@@ -243,12 +244,10 @@ enum MerchantDetector {
         let key = tokens(name).joined(separator: " ")
         switch key {
         case "tripper": return ("Tripper", "Freizeit")
-        case "geuther": return ("Geuther", "Babybedarf")
         case "palma de mallorca aquarium": return ("Palma Aquarium", "Freizeit")
         case let s where s.hasPrefix("stiftungwar "): return ("Stiftung Warentest", nil)
         case "action house": return ("Action House", "Freizeit")
         case "teamore": return ("teAmore", "Café")
-        case "qookie baby": return ("Qookie Baby", "Babybedarf")
         case let s where s.hasPrefix("haiky asian "): return ("Haiky Asian Food", "Restaurant")
         case let s where s.hasPrefix("die kaffee priv"): return ("Die Kaffee", "Rösterei")
         default: break
@@ -600,6 +599,12 @@ enum MerchantDetector {
                 return "Müller"
             }
             if words.starts(with: ["palma", "de", "mallorca", "aquar"]) { return "Palma Aquarium" }
+        }
+        // Geuther is also a surname. Require a commercial descriptor.
+        if words == ["geuther", "paypal"] || words.starts(with: ["paypal", "geuther"]) ||
+            words.starts(with: ["geuther", "gmbh"]) || words.starts(with: ["geuther", "kindermobel"]) ||
+            (words == ["geuther"] && (type.hasPrefix("kartenzahlung") || isVisaExport(fields))) {
+            return "Geuther"
         }
         if words.starts(with: ["westdeutscher", "rundfunk"]) { return "Westdeutscher Rundfunk" }
         if words == ["apple", "service", "paypal"] { return "Apple" }
