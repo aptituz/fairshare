@@ -1,0 +1,224 @@
+{
+  "training_names": 137450,
+  "validation_names": 3716,
+  "test_names": 3716,
+  "threshold": 0.8,
+  "baseline": {
+    "suggested": 1196,
+    "correct": 1047,
+    "wrong": 149,
+    "coverage": 0.3219,
+    "precision": 0.8754
+  },
+  "expanded": {
+    "suggested": 1203,
+    "correct": 1053,
+    "wrong": 150,
+    "coverage": 0.3237,
+    "precision": 0.8753
+  },
+  "hybrid": {
+    "suggested": 2070,
+    "correct": 1881,
+    "wrong": 189,
+    "coverage": 0.5571,
+    "precision": 0.9087
+  },
+  "ml_only_additions": {
+    "suggested": 867,
+    "correct": 828,
+    "wrong": 39,
+    "coverage": 0.2333,
+    "precision": 0.955
+  },
+  "by_type": {
+    "Apotheke": {
+      "suggested": 34,
+      "correct": 33,
+      "wrong": 1,
+      "coverage": 0.1133,
+      "precision": 0.9706
+    },
+    "Bäckerei": {
+      "suggested": 36,
+      "correct": 35,
+      "wrong": 1,
+      "coverage": 0.12,
+      "precision": 0.9722
+    },
+    "Café": {
+      "suggested": 72,
+      "correct": 71,
+      "wrong": 1,
+      "coverage": 0.24,
+      "precision": 0.9861
+    },
+    "Drogerie": {
+      "suggested": 12,
+      "correct": 0,
+      "wrong": 12,
+      "coverage": 0.1034,
+      "precision": 0.0
+    },
+    "Elektronik": {
+      "suggested": 90,
+      "correct": 90,
+      "wrong": 0,
+      "coverage": 0.3,
+      "precision": 1.0
+    },
+    "Fitness": {
+      "suggested": 153,
+      "correct": 153,
+      "wrong": 0,
+      "coverage": 0.51,
+      "precision": 1.0
+    },
+    "Mode": {
+      "suggested": 131,
+      "correct": 130,
+      "wrong": 1,
+      "coverage": 0.4367,
+      "precision": 0.9924
+    },
+    "Parken": {
+      "suggested": 41,
+      "correct": 38,
+      "wrong": 3,
+      "coverage": 0.1367,
+      "precision": 0.9268
+    },
+    "Restaurant": {
+      "suggested": 38,
+      "correct": 32,
+      "wrong": 6,
+      "coverage": 0.1267,
+      "precision": 0.8421
+    },
+    "Sportgeschäft": {
+      "suggested": 25,
+      "correct": 15,
+      "wrong": 10,
+      "coverage": 0.0833,
+      "precision": 0.6
+    },
+    "Supermarkt": {
+      "suggested": 79,
+      "correct": 77,
+      "wrong": 2,
+      "coverage": 0.2633,
+      "precision": 0.9747
+    },
+    "Tankstelle": {
+      "suggested": 64,
+      "correct": 63,
+      "wrong": 1,
+      "coverage": 0.2133,
+      "precision": 0.9844
+    },
+    "Unterkunft": {
+      "suggested": 92,
+      "correct": 91,
+      "wrong": 1,
+      "coverage": 0.3067,
+      "precision": 0.9891
+    }
+  },
+  "teacher_examples": 2889,
+  "fixed_cutoff_model": {
+    "suggested": 1892,
+    "correct": 1786,
+    "wrong": 106,
+    "coverage": 0.5091,
+    "precision": 0.944
+  },
+  "comparison": {
+    "rules": {
+      "suggested": 1196,
+      "correct": 1047,
+      "wrong": 149,
+      "coverage": 0.3219,
+      "precision": 0.8754
+    },
+    "model": {
+      "suggested": 1892,
+      "correct": 1786,
+      "wrong": 106,
+      "coverage": 0.5091,
+      "precision": 0.944
+    },
+    "model_first": {
+      "suggested": 2063,
+      "correct": 1896,
+      "wrong": 167,
+      "coverage": 0.5552,
+      "precision": 0.919
+    },
+    "rules_first": {
+      "suggested": 2063,
+      "correct": 1875,
+      "wrong": 188,
+      "coverage": 0.5552,
+      "precision": 0.9089
+    }
+  },
+  "overlap": {
+    "agree": 1000,
+    "disagree": 25,
+    "rules_only": 171,
+    "model_only": 867,
+    "neither": 1653
+  },
+  "conflicts_correct": {
+    "rules": 2,
+    "model": 23
+  },
+  "control_in_scope_predictions": {
+    "rules": 13,
+    "model": 57,
+    "model_first": 64,
+    "rules_first": 51
+  },
+  "controls": {
+    "total": 2000,
+    "unanswered": 1674,
+    "ml_false_positives": 38
+  },
+  "diagnostics": {
+    "0.5": {
+      "suggested": 1569,
+      "correct": 1385,
+      "wrong": 184,
+      "coverage": 0.4222,
+      "precision": 0.8827
+    },
+    "0.8": {
+      "suggested": 867,
+      "correct": 828,
+      "wrong": 39,
+      "coverage": 0.2333,
+      "precision": 0.955
+    },
+    "0.9": {
+      "suggested": 496,
+      "correct": 483,
+      "wrong": 13,
+      "coverage": 0.1335,
+      "precision": 0.9738
+    },
+    "0.95": {
+      "suggested": 187,
+      "correct": 180,
+      "wrong": 7,
+      "coverage": 0.0503,
+      "precision": 0.9626
+    },
+    "0.99": {
+      "suggested": 13,
+      "correct": 12,
+      "wrong": 1,
+      "coverage": 0.0035,
+      "precision": 0.9231
+    }
+  }
+}

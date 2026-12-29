@@ -98,6 +98,7 @@ jobs:
 
       - name: Build and run unit tests (iOS Simulator)
         run: |
+          # Ad-hoc signing preserves shared Keychain entitlements in the simulator.
           xcodebuild test \
             -project Fairshare.xcodeproj \
             -scheme Fairshare \
@@ -105,7 +106,7 @@ jobs:
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" \
             -derivedDataPath DerivedData \
             -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY=- \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
 
       - name: Build Release (iOS device, unsigned)

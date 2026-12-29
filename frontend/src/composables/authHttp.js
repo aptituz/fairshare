@@ -3,10 +3,63 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+import { ref } from "vue";
+
 const apiBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
 export const TOKEN_KEY = "fairshare.jwt";
+export const BANK_ACCOUNTS_CAPABILITY_HEADER = "Fairshare-Capabilities";
+export const BANK_ACCOUNTS_CAPABILITY_TOKEN = "bank-accounts.v1";
+
+export const bankAccountsSupported = ref(false);
+let bankAccountsPath = "/api/bank-accounts";
 
 let refreshPromise = null;
+
+const hasCapabilityToken = (headerValue, token) =>
+  Boolean(
+    headerValue &&
+      headerValue
+        .split(",")
+        .map((part) => part.trim())
+        .includes(token)
+  );
+
+const resolveBasePath = (base) => {
+  try {
+    const parsed = new URL(base, "http://localhost");
+    return parsed.pathname.replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+};
+
+const apiBasePath = resolveBasePath(apiBase);
+
+const parseCollectionLinkPath = (linkHeader) => {
+  if (!linkHeader) {
+    return null;
+  }
+  const match = linkHeader.match(/<([^>]+)>;\s*rel="collection"/i);
+  if (!match) {
+    return null;
+  }
+  const candidate = match[1].trim();
+  if (!candidate.startsWith("/") || candidate.startsWith("//")) {
+    return null;
+  }
+  if (apiBasePath && candidate.startsWith(`${apiBasePath}/`)) {
+    return candidate.slice(apiBasePath.length);
+  }
+  return candidate;
+};
+
+export const bankAccountsHeaders = () =>
+  bankAccountsSupported.value
+    ? { [BANK_ACCOUNTS_CAPABILITY_HEADER]: BANK_ACCOUNTS_CAPABILITY_TOKEN }
+    : {};
+
+export const bankAccountsEndpoint = () =>
+  bankAccountsSupported.value ? bankAccountsPath : "/api/savings-accounts";
 
 const readErrorMessage = async (response, path, method) => {
   const text = await response.text();
@@ -37,6 +90,8 @@ export const setStoredToken = (token) => {
 };
 
 export const clearStoredToken = () => {
+  bankAccountsSupported.value = false;
+  bankAccountsPath = "/api/bank-accounts";
   if (typeof window !== "undefined") {
     window.localStorage.removeItem(TOKEN_KEY);
   }
@@ -81,7 +136,9 @@ const shouldRetryOnUnauthorized = (path) => ![
 export const requestJson = async (path, options = {}, allowRefreshRetry = true) => {
   const { headers: optionHeaders, skipAuth = false, ...fetchOptions } = options;
   const token = skipAuth ? null : getStoredToken();
+  const isMe = path === "/api/auth/me" && (!fetchOptions.method || fetchOptions.method === "GET");
   const headers = {
+    ...(isMe ? { [BANK_ACCOUNTS_CAPABILITY_HEADER]: BANK_ACCOUNTS_CAPABILITY_TOKEN } : {}),
     ...(optionHeaders || {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {})
   };
@@ -105,6 +162,20 @@ export const requestJson = async (path, options = {}, allowRefreshRetry = true) 
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response, path, fetchOptions.method || "GET"));
+  }
+  if (isMe) {
+    const advertised = hasCapabilityToken(
+      response.headers.get(BANK_ACCOUNTS_CAPABILITY_HEADER),
+      BANK_ACCOUNTS_CAPABILITY_TOKEN
+    );
+    const linkPath = parseCollectionLinkPath(response.headers.get("Link"));
+    if (advertised && linkPath) {
+      bankAccountsSupported.value = true;
+      bankAccountsPath = linkPath;
+    } else {
+      bankAccountsSupported.value = false;
+      bankAccountsPath = "/api/bank-accounts";
+    }
   }
   if (response.status === 204) {
     return null;

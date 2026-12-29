@@ -52,7 +52,7 @@ final class BudgetStoreTests: XCTestCase {
 
         let categoriesFetches = await api.categoriesFetchCount
         let personsFetches = await api.personsFetchCount
-        let accountsFetches = await api.savingsAccountsFetchCount
+        let accountsFetches = await api.bankAccountsFetchCount
         XCTAssertEqual(categoriesFetches, 1)
         XCTAssertEqual(personsFetches, 1)
         XCTAssertEqual(accountsFetches, 1)

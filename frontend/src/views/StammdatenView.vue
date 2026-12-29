@@ -45,22 +45,22 @@ SPDX-License-Identifier: GPL-3.0-only
     </v-row>
   </div>
 
-  <div v-if="currentSubView === 'savings-accounts'">
+  <div v-if="currentSubView === 'bank-accounts' || currentSubView === 'savings-accounts'">
     <v-row>
       <v-col cols="12">
         <h2 class="text-h5 mb-2">Stammdaten</h2>
-        <p class="text-body-2">Pflege Sparkonten und ordne sie Personen zu.</p>
+        <p class="text-body-2">Pflege Bankkonten und ordne sie Personen zu.</p>
       </v-col>
     </v-row>
     <v-row>
       <v-col cols="12">
-        <SavingsAccountManagementCard
-          :savingsAccounts="savingsAccounts"
+        <BankAccountManagementCard
+          :bankAccounts="bankAccounts"
           :persons="persons"
           :summaryMonth="summaryMonth"
-          :createSavingsAccount="createSavingsAccount"
-          :updateSavingsAccount="updateSavingsAccount"
-          :deleteSavingsAccount="deleteSavingsAccount"
+          :createBankAccount="createBankAccount"
+          :updateBankAccount="updateBankAccount"
+          :deleteBankAccount="deleteBankAccount"
         />
       </v-col>
     </v-row>
@@ -87,7 +87,7 @@ SPDX-License-Identifier: GPL-3.0-only
 <script setup>
 import CategoryManagementCard from "../components/stammdaten/CategoryManagementCard.vue";
 import PersonManagementCard from "../components/stammdaten/PersonManagementCard.vue";
-import SavingsAccountManagementCard from "../components/stammdaten/SavingsAccountManagementCard.vue";
+import BankAccountManagementCard from "../components/stammdaten/BankAccountManagementCard.vue";
 import DataTransferCard from "../components/stammdaten/DataTransferCard.vue";
 
 const props = defineProps({
@@ -95,7 +95,7 @@ const props = defineProps({
   incomeCategoryOptions: { type: Array, required: true },
   expenseCategoryOptions: { type: Array, required: true },
   persons: { type: Array, required: true },
-  savingsAccounts: { type: Array, required: true },
+  bankAccounts: { type: Array, required: true },
   summaryMonth: { type: String, required: true },
   categorySaving: { type: Boolean, required: true },
   personSaving: { type: Boolean, required: true },
@@ -105,9 +105,9 @@ const props = defineProps({
   createPerson: { type: Function, required: true },
   updatePerson: { type: Function, required: true },
   setPersonPassword: { type: Function, required: true },
-  createSavingsAccount: { type: Function, required: true },
-  updateSavingsAccount: { type: Function, required: true },
-  deleteSavingsAccount: { type: Function, required: true },
+  createBankAccount: { type: Function, required: true },
+  updateBankAccount: { type: Function, required: true },
+  deleteBankAccount: { type: Function, required: true },
   exportData: { type: Function, required: true },
   importData: { type: Function, required: true }
 });

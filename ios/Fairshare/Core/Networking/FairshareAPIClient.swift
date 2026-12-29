@@ -8,6 +8,7 @@ protocol FairshareAPIProviding: Sendable {
     func baseURL() async -> URL
     func setBaseURL(_ url: URL) async
     func hasAccessToken() async -> Bool
+    func supportsBankAccounts() async -> Bool
 
     // Auth
     func fetchAuthStatus() async throws -> AuthStatusResponse
@@ -36,22 +37,35 @@ protocol FairshareAPIProviding: Sendable {
     func updatePerson(id: Int64, _ request: UpdatePersonRequest) async throws -> PersonResponse
     func setPersonPassword(id: Int64, newPassword: String) async throws
 
-    // Savings Accounts
-    func fetchSavingsAccounts() async throws -> [SavingsAccountResponse]
-    func createSavingsAccount(_ request: CreateSavingsAccountRequest) async throws -> SavingsAccountResponse
-    func updateSavingsAccount(id: Int64, _ request: UpdateSavingsAccountRequest) async throws -> SavingsAccountResponse
-    func deleteSavingsAccount(id: Int64) async throws
+    // Bank Accounts
+    func fetchBankAccounts() async throws -> [BankAccountResponse]
+    func createBankAccount(_ request: CreateBankAccountRequest) async throws -> BankAccountResponse
+    func updateBankAccount(id: Int64, _ request: UpdateBankAccountRequest) async throws -> BankAccountResponse
+    func deleteBankAccount(id: Int64) async throws
+
+    // Transaction Classification Rules
+    func fetchClassificationRules(accountId: Int64) async throws -> [ClassificationRuleResponseDTO]
+    func createClassificationRule(
+        accountId: Int64,
+        _ request: ClassificationRuleRequestDTO
+    ) async throws -> ClassificationRuleResponseDTO
+    func replaceClassificationRule(
+        accountId: Int64,
+        id: Int64,
+        _ request: ClassificationRuleRequestDTO
+    ) async throws -> ClassificationRuleResponseDTO
+    func deleteClassificationRule(accountId: Int64, id: Int64) async throws
 
     // Wealth
-    func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse]
-    func createSavingsAccountBalance(
+    func fetchWealthBalances(year: Int) async throws -> [BankAccountBalanceMonthResponse]
+    func createBankAccountBalance(
         accountId: Int64,
-        request: CreateSavingsAccountBalanceRequest
-    ) async throws -> SavingsAccountBalanceResponse
-    func createSavingsAccountBalancesBulk(
-        _ request: CreateSavingsAccountBalancesRequest
-    ) async throws -> [SavingsAccountBalanceResponse]
-    func deleteSavingsAccountBalance(id: Int64) async throws
+        request: CreateBankAccountBalanceRequest
+    ) async throws -> BankAccountBalanceResponse
+    func createBankAccountBalancesBulk(
+        _ request: CreateBankAccountBalancesRequest
+    ) async throws -> [BankAccountBalanceResponse]
+    func deleteBankAccountBalance(id: Int64) async throws
 
     // Budget Items
     func fetchBudgetItems(
@@ -77,7 +91,44 @@ protocol FairshareAPIProviding: Sendable {
     func importData(_ payloadData: Data) async throws
 }
 
+extension FairshareAPIProviding {
+    func supportsBankAccounts() async -> Bool { false }
+
+    func fetchClassificationRules(accountId: Int64) async throws -> [ClassificationRuleResponseDTO] { [] }
+
+    func createClassificationRule(
+        accountId: Int64,
+        _ request: ClassificationRuleRequestDTO
+    ) async throws -> ClassificationRuleResponseDTO {
+        throw APIError.httpError(
+            statusCode: 404,
+            message: nil,
+            method: "POST",
+            path: "/api/bank-accounts/\(accountId)/classification-rules",
+            requestId: nil
+        )
+    }
+
+    func replaceClassificationRule(
+        accountId: Int64,
+        id: Int64,
+        _ request: ClassificationRuleRequestDTO
+    ) async throws -> ClassificationRuleResponseDTO {
+        throw APIError.httpError(
+            statusCode: 404,
+            message: nil,
+            method: "PUT",
+            path: "/api/bank-accounts/\(accountId)/classification-rules/\(id)",
+            requestId: nil
+        )
+    }
+
+    func deleteClassificationRule(accountId: Int64, id: Int64) async throws {}
+}
+
 actor FairshareAPIClient: FairshareAPIProviding {
+    static let bankAccountsCapabilityHeader = "Fairshare-Capabilities"
+    static let bankAccountsCapabilityToken = "bank-accounts.v1"
     private static let logger = Logger(subsystem: "online.schoenfeld.fairshare", category: "networking")
     private static let noRetryPaths: Set<String> = [
         "/api/auth/login",
@@ -110,6 +161,8 @@ actor FairshareAPIClient: FairshareAPIProviding {
     private var currentBaseURL: URL
     private var ongoingRefreshTask: Task<Bool, Never>?
     private var etagCache: [String: CachedGETResponse] = [:]
+    private var bankAccountsSupported = false
+    private var bankAccountsCollectionPath = "/api/bank-accounts"
 
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
@@ -136,12 +189,18 @@ actor FairshareAPIClient: FairshareAPIProviding {
             refreshCookieStore.clearCookie()
             tokenStore.clearToken()
             etagCache.removeAll()
+            bankAccountsSupported = false
+            bankAccountsCollectionPath = "/api/bank-accounts"
             currentBaseURL = url
         }
     }
 
     func hasAccessToken() -> Bool {
         tokenStore.loadToken() != nil
+    }
+
+    func supportsBankAccounts() async -> Bool {
+        bankAccountsSupported
     }
 
     // MARK: - Auth
@@ -231,6 +290,8 @@ actor FairshareAPIClient: FairshareAPIProviding {
             refreshCookieStore.clearCookie()
             transport.clearCookies(for: currentBaseURL)
             etagCache.removeAll()
+            bankAccountsSupported = false
+            bankAccountsCollectionPath = "/api/bank-accounts"
         }
         do {
             try await requestEmpty(path: "/api/auth/logout", method: "POST", allowRefreshRetry: false)
@@ -240,7 +301,19 @@ actor FairshareAPIClient: FairshareAPIProviding {
     }
 
     func fetchCurrentUser() async throws -> AuthUserResponse {
-        try await requestJSON(path: "/api/auth/me", method: "GET")
+        let (data, response) = try await sendRequestWithResponse(
+            RequestSpec(
+                path: "/api/auth/me",
+                method: "GET",
+                extraHeaders: [Self.bankAccountsCapabilityHeader: Self.bankAccountsCapabilityToken]
+            )
+        )
+        updateBankAccountsCapability(from: response)
+        do {
+            return try decoder.decode(AuthUserResponse.self, from: data)
+        } catch {
+            throw APIError.decodingError(error.localizedDescription)
+        }
     }
 
     func changePassword(currentPassword: String, newPassword: String) async throws -> AuthResponse {
@@ -334,27 +407,118 @@ actor FairshareAPIClient: FairshareAPIProviding {
         )
     }
 
-    // MARK: - Savings Accounts
+    // MARK: - Bank Accounts
 
-    func fetchSavingsAccounts() async throws -> [SavingsAccountResponse] {
-        try await requestJSON(path: "/api/savings-accounts", method: "GET")
+    private var bankAccountHeaders: [String: String] {
+        bankAccountsSupported
+            ? [Self.bankAccountsCapabilityHeader: Self.bankAccountsCapabilityToken]
+            : [:]
     }
 
-    func createSavingsAccount(_ request: CreateSavingsAccountRequest) async throws -> SavingsAccountResponse {
-        try await requestJSON(path: "/api/savings-accounts", method: "POST", body: request)
+    private var bankAccountPath: String {
+        bankAccountsSupported ? bankAccountsCollectionPath : "/api/savings-accounts"
     }
 
-    func updateSavingsAccount(id: Int64, _ request: UpdateSavingsAccountRequest) async throws -> SavingsAccountResponse {
-        try await requestJSON(path: "/api/savings-accounts/\(id)", method: "PUT", body: request)
+    func fetchBankAccounts() async throws -> [BankAccountResponse] {
+        try await requestJSON(
+            path: bankAccountPath,
+            method: "GET",
+            extraHeaders: bankAccountHeaders
+        )
     }
 
-    func deleteSavingsAccount(id: Int64) async throws {
-        try await requestEmpty(path: "/api/savings-accounts/\(id)", method: "DELETE")
+    func createBankAccount(_ request: CreateBankAccountRequest) async throws -> BankAccountResponse {
+        let payload =
+            bankAccountsSupported
+            ? request
+            : CreateBankAccountRequest(
+                name: request.name,
+                ownerId: request.ownerId,
+                startDate: request.startDate,
+                endDate: request.endDate,
+                iban: nil
+            )
+        return try await requestJSON(
+            path: bankAccountPath,
+            method: "POST",
+            body: payload,
+            extraHeaders: bankAccountHeaders
+        )
+    }
+
+    func updateBankAccount(id: Int64, _ request: UpdateBankAccountRequest) async throws -> BankAccountResponse {
+        let payload =
+            bankAccountsSupported
+            ? request
+            : UpdateBankAccountRequest(
+                name: request.name,
+                ownerId: request.ownerId,
+                startDate: request.startDate,
+                endDate: request.endDate,
+                iban: nil
+            )
+        return try await requestJSON(
+            path: "\(bankAccountPath)/\(id)",
+            method: "PUT",
+            body: payload,
+            extraHeaders: bankAccountHeaders
+        )
+    }
+
+    func deleteBankAccount(id: Int64) async throws {
+        try await requestEmpty(
+            path: "\(bankAccountPath)/\(id)",
+            method: "DELETE",
+            extraHeaders: bankAccountHeaders
+        )
+    }
+
+    // MARK: - Transaction Classification Rules
+
+    func fetchClassificationRules(accountId: Int64) async throws -> [ClassificationRuleResponseDTO] {
+        try await requestJSON(
+            path: "\(bankAccountsCollectionPath)/\(accountId)/classification-rules",
+            method: "GET",
+            extraHeaders: [Self.bankAccountsCapabilityHeader: Self.bankAccountsCapabilityToken]
+        )
+    }
+
+    func createClassificationRule(
+        accountId: Int64,
+        _ request: ClassificationRuleRequestDTO
+    ) async throws -> ClassificationRuleResponseDTO {
+        try await requestJSON(
+            path: "\(bankAccountsCollectionPath)/\(accountId)/classification-rules",
+            method: "POST",
+            body: request,
+            extraHeaders: [Self.bankAccountsCapabilityHeader: Self.bankAccountsCapabilityToken]
+        )
+    }
+
+    func replaceClassificationRule(
+        accountId: Int64,
+        id: Int64,
+        _ request: ClassificationRuleRequestDTO
+    ) async throws -> ClassificationRuleResponseDTO {
+        try await requestJSON(
+            path: "\(bankAccountsCollectionPath)/\(accountId)/classification-rules/\(id)",
+            method: "PUT",
+            body: request,
+            extraHeaders: [Self.bankAccountsCapabilityHeader: Self.bankAccountsCapabilityToken]
+        )
+    }
+
+    func deleteClassificationRule(accountId: Int64, id: Int64) async throws {
+        try await requestEmpty(
+            path: "\(bankAccountsCollectionPath)/\(accountId)/classification-rules/\(id)",
+            method: "DELETE",
+            extraHeaders: [Self.bankAccountsCapabilityHeader: Self.bankAccountsCapabilityToken]
+        )
     }
 
     // MARK: - Wealth
 
-    func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse] {
+    func fetchWealthBalances(year: Int) async throws -> [BankAccountBalanceMonthResponse] {
         try await requestJSON(
             path: "/api/wealth/balances/monthly",
             method: "GET",
@@ -362,10 +526,10 @@ actor FairshareAPIClient: FairshareAPIProviding {
         )
     }
 
-    func createSavingsAccountBalance(
+    func createBankAccountBalance(
         accountId: Int64,
-        request: CreateSavingsAccountBalanceRequest
-    ) async throws -> SavingsAccountBalanceResponse {
+        request: CreateBankAccountBalanceRequest
+    ) async throws -> BankAccountBalanceResponse {
         try await requestJSON(
             path: "/api/wealth/accounts/\(accountId)/balances",
             method: "POST",
@@ -373,9 +537,9 @@ actor FairshareAPIClient: FairshareAPIProviding {
         )
     }
 
-    func createSavingsAccountBalancesBulk(
-        _ request: CreateSavingsAccountBalancesRequest
-    ) async throws -> [SavingsAccountBalanceResponse] {
+    func createBankAccountBalancesBulk(
+        _ request: CreateBankAccountBalancesRequest
+    ) async throws -> [BankAccountBalanceResponse] {
         try await requestJSON(
             path: "/api/wealth/balances/bulk",
             method: "POST",
@@ -383,7 +547,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
         )
     }
 
-    func deleteSavingsAccountBalance(id: Int64) async throws {
+    func deleteBankAccountBalance(id: Int64) async throws {
         try await requestEmpty(path: "/api/wealth/balances/\(id)", method: "DELETE")
     }
 
@@ -511,7 +675,8 @@ actor FairshareAPIClient: FairshareAPIProviding {
         try await sendRequest(
             RequestSpec(
                 path: "/api/data/export",
-                method: "GET"
+                method: "GET",
+                extraHeaders: bankAccountHeaders
             )
         )
     }
@@ -532,6 +697,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
         path: String,
         method: String,
         queryItems: [URLQueryItem]? = nil,
+        extraHeaders: [String: String] = [:],
         skipAuth: Bool = false,
         allowRefreshRetry: Bool = true
     ) async throws -> Response {
@@ -540,6 +706,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
                 path: path,
                 method: method,
                 queryItems: queryItems,
+                extraHeaders: extraHeaders,
                 skipAuth: skipAuth,
                 allowRefreshRetry: allowRefreshRetry
             )
@@ -556,6 +723,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
         method: String,
         queryItems: [URLQueryItem]? = nil,
         body: Body,
+        extraHeaders: [String: String] = [:],
         skipAuth: Bool = false,
         allowRefreshRetry: Bool = true
     ) async throws -> Response {
@@ -566,6 +734,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
                 method: method,
                 queryItems: queryItems,
                 bodyData: bodyData,
+                extraHeaders: extraHeaders,
                 skipAuth: skipAuth,
                 allowRefreshRetry: allowRefreshRetry
             )
@@ -581,6 +750,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
         path: String,
         method: String,
         queryItems: [URLQueryItem]? = nil,
+        extraHeaders: [String: String] = [:],
         skipAuth: Bool = false,
         allowRefreshRetry: Bool = true
     ) async throws {
@@ -589,6 +759,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
                 path: path,
                 method: method,
                 queryItems: queryItems,
+                extraHeaders: extraHeaders,
                 skipAuth: skipAuth,
                 allowRefreshRetry: allowRefreshRetry
             )
@@ -600,6 +771,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
         let method: String
         var queryItems: [URLQueryItem]?
         var bodyData: Data?
+        var extraHeaders: [String: String] = [:]
         var skipAuth: Bool = false
         var allowRefreshRetry: Bool = true
     }
@@ -627,6 +799,10 @@ actor FairshareAPIClient: FairshareAPIProviding {
     }
 
     private func sendRequest(_ spec: RequestSpec) async throws -> Data {
+        try await sendRequestWithResponse(spec).0
+    }
+
+    private func sendRequestWithResponse(_ spec: RequestSpec) async throws -> (Data, HTTPURLResponse) {
         let (baseRequest, url) = try buildRequest(for: spec)
         var request = baseRequest
         let cacheKey = url.absoluteString
@@ -650,7 +826,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
         }
 
         if response.statusCode == 304, let cachedEntry {
-            return cachedEntry.data
+            return (cachedEntry.data, response)
         }
 
         if !(200...299).contains(response.statusCode) {
@@ -669,7 +845,7 @@ actor FairshareAPIClient: FairshareAPIProviding {
         {
             var retrySpec = spec
             retrySpec.allowRefreshRetry = false
-            return try await sendRequest(retrySpec)
+            return try await sendRequestWithResponse(retrySpec)
         }
 
         guard (200...299).contains(response.statusCode) else {
@@ -683,7 +859,45 @@ actor FairshareAPIClient: FairshareAPIProviding {
         }
 
         updateETagCache(for: spec, cacheKey: cacheKey, response: response, data: data)
-        return data
+        return (data, response)
+    }
+
+    private func updateBankAccountsCapability(from response: HTTPURLResponse) {
+        let capabilityHeader = response.value(forHTTPHeaderField: Self.bankAccountsCapabilityHeader) ?? ""
+        let advertised =
+            capabilityHeader
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .contains(Self.bankAccountsCapabilityToken)
+        let linkPath = Self.parseCollectionLinkPath(
+            response.value(forHTTPHeaderField: "Link"),
+            baseURL: currentBaseURL
+        )
+        if advertised, let linkPath {
+            bankAccountsSupported = true
+            bankAccountsCollectionPath = linkPath
+        } else {
+            bankAccountsSupported = false
+            bankAccountsCollectionPath = "/api/bank-accounts"
+        }
+    }
+
+    private static func parseCollectionLinkPath(_ linkHeader: String?, baseURL: URL) -> String? {
+        guard let linkHeader,
+            let match = linkHeader.firstMatch(of: #/<([^>]+)>;\s*rel="collection"/#)
+        else {
+            return nil
+        }
+        let candidate = String(match.1).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard candidate.hasPrefix("/"), !candidate.hasPrefix("//") else {
+            return nil
+        }
+        let rawBasePath = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)?.path ?? ""
+        let basePath = rawBasePath.hasSuffix("/") ? String(rawBasePath.dropLast()) : rawBasePath
+        if !basePath.isEmpty, candidate.hasPrefix("\(basePath)/") {
+            return String(candidate.dropFirst(basePath.count))
+        }
+        return candidate
     }
 
     private func buildRequest(for spec: RequestSpec) throws -> (URLRequest, URL) {
@@ -702,6 +916,10 @@ actor FairshareAPIClient: FairshareAPIProviding {
 
         if !spec.skipAuth, let token = tokenStore.loadToken(), !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        for (headerName, headerValue) in spec.extraHeaders {
+            request.setValue(headerValue, forHTTPHeaderField: headerName)
         }
 
         if Self.refreshCookieSendPaths.contains(spec.path) {

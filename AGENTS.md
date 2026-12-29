@@ -34,3 +34,8 @@ Core API:
 - POST /api/budget-items/{id}/month-override
 - GET/POST /api/persons
 - GET /api/budget/monthly-summary
+
+Financial data and test fixtures:
+- Never copy, stage, commit, or publish real financial records or extracts in this repository. This includes bank statements, CSVs, screenshots, PDFs, exports, OCR text, logs, and redacted or anonymized copies. Keep originals outside all worktrees.
+- Use only fully synthetic data invented from scratch. Reproduce format and layout in test source, generate files in temporary storage, and remove them after testing. Never embed real identifiers, names, addresses, balances, or transaction data from a sample in source or documentation.
+- Review staged changes for sensitive content before committing. Never force-add ignored financial files.

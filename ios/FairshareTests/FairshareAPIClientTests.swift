@@ -566,4 +566,191 @@ final class FairshareAPIClientTests: XCTestCase {
         XCTAssertNil(transport.recordedRequests[3].value(forHTTPHeaderField: "If-None-Match"))
         XCTAssertEqual(transport.recordedRequests.count, 4)
     }
+
+    func testNegotiatesBankAccountsCapabilityAndRoutesAccountRequests() async throws {
+        let baseURL = try defaultBaseURL()
+        let tokenStore = InMemoryTokenStore(token: "jwt")
+        let cookieStore = InMemoryRefreshCookieStore()
+        let transport = MockHTTPTransport { request in
+            let path = request.url?.path ?? ""
+            if path == "/api/auth/me" {
+                XCTAssertEqual(
+                    request.value(forHTTPHeaderField: "Fairshare-Capabilities"),
+                    "bank-accounts.v1"
+                )
+                let data = Data(#"{"username":"alex","name":"Alex"}"#.utf8)
+                let response = try makeTestResponse(
+                    for: request,
+                    statusCode: 200,
+                    headerFields: [
+                        "Fairshare-Capabilities": "bank-accounts.v1",
+                        "Link": "</api/bank-accounts>; rel=\"collection\"",
+                    ]
+                )
+                return (data, response)
+            }
+            if request.httpMethod == "GET", path == "/api/bank-accounts" {
+                XCTAssertEqual(
+                    request.value(forHTTPHeaderField: "Fairshare-Capabilities"),
+                    "bank-accounts.v1"
+                )
+                let data = Data(
+                    #"[{"id":1,"name":"Gemeinsam","ownerId":null,"startDate":"2026-01-01","endDate":null,"iban":"DE89370400440532013000"}]"#
+                        .utf8
+                )
+                return (data, try makeTestResponse(for: request, statusCode: 200))
+            }
+            if request.httpMethod == "POST", path == "/api/bank-accounts" {
+                XCTAssertEqual(
+                    request.value(forHTTPHeaderField: "Fairshare-Capabilities"),
+                    "bank-accounts.v1"
+                )
+                let body = try XCTUnwrap(request.httpBody)
+                let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+                XCTAssertEqual(json["iban"] as? String, "DE89370400440532013000")
+                let data = Data(
+                    #"{"id":2,"name":"Giro","ownerId":1,"startDate":"2026-01-01","endDate":null,"iban":"DE89370400440532013000"}"#
+                        .utf8
+                )
+                return (data, try makeTestResponse(for: request, statusCode: 200))
+            }
+            if request.httpMethod == "POST", path == "/api/auth/logout" {
+                return (Data(), try makeTestResponse(for: request, statusCode: 204))
+            }
+            XCTFail("Unexpected request: \(request.httpMethod ?? "?") \(path)")
+            throw APIError.invalidURL
+        }
+
+        let client = FairshareAPIClient(
+            baseURL: baseURL,
+            transport: transport,
+            tokenStore: tokenStore,
+            refreshCookieStore: cookieStore
+        )
+
+        _ = try await client.fetchCurrentUser()
+        let supported = await client.supportsBankAccounts()
+        XCTAssertTrue(supported)
+
+        let accounts = try await client.fetchBankAccounts()
+        XCTAssertEqual(accounts.first?.iban, "DE89370400440532013000")
+
+        let created = try await client.createBankAccount(
+            CreateBankAccountRequest(
+                name: "Giro",
+                ownerId: 1,
+                startDate: "2026-01-01",
+                endDate: nil,
+                iban: "DE89370400440532013000"
+            )
+        )
+        XCTAssertEqual(created.id, 2)
+
+        await client.logout()
+        let supportedAfterLogout = await client.supportsBankAccounts()
+        XCTAssertFalse(supportedAfterLogout)
+    }
+
+    func testNegotiatesBankAccountsCapabilityWithSubpathContextPathWithoutDoublingPrefix() async throws {
+        let subpathBase = try makeTestURL("https://example.com/fairshare")
+        let tokenStore = InMemoryTokenStore(token: "jwt")
+        let cookieStore = InMemoryRefreshCookieStore()
+        let transport = MockHTTPTransport { request in
+            let path = request.url?.path ?? ""
+            if path == "/fairshare/api/auth/me" {
+                let data = Data(#"{"username":"alex","name":"Alex"}"#.utf8)
+                let response = try makeTestResponse(
+                    for: request,
+                    statusCode: 200,
+                    headerFields: [
+                        "Fairshare-Capabilities": "bank-accounts.v1",
+                        "Link": "</fairshare/api/bank-accounts>; rel=\"collection\"; title=\"bank-accounts.v1\"",
+                    ]
+                )
+                return (data, response)
+            }
+            if request.httpMethod == "GET", path == "/fairshare/api/bank-accounts" {
+                let data = Data(
+                    #"[{"id":1,"name":"Gemeinsam","ownerId":null,"startDate":"2026-01-01","endDate":null,"iban":"DE89370400440532013000"}]"#
+                        .utf8
+                )
+                return (data, try makeTestResponse(for: request, statusCode: 200))
+            }
+            XCTFail("Unexpected request: \(request.httpMethod ?? "?") \(path)")
+            throw APIError.invalidURL
+        }
+
+        let client = FairshareAPIClient(
+            baseURL: subpathBase,
+            transport: transport,
+            tokenStore: tokenStore,
+            refreshCookieStore: cookieStore
+        )
+
+        _ = try await client.fetchCurrentUser()
+        let supported = await client.supportsBankAccounts()
+        XCTAssertTrue(supported)
+
+        let accounts = try await client.fetchBankAccounts()
+        XCTAssertEqual(accounts.first?.name, "Gemeinsam")
+    }
+
+    func testFallsBackToLegacySavingsAccountsWhenCapabilityNotAdvertised() async throws {
+        let baseURL = try defaultBaseURL()
+        let tokenStore = InMemoryTokenStore(token: "jwt")
+        let cookieStore = InMemoryRefreshCookieStore()
+        let transport = MockHTTPTransport { request in
+            let path = request.url?.path ?? ""
+            if path == "/api/auth/me" {
+                let data = Data(#"{"username":"alex","name":"Alex"}"#.utf8)
+                return (data, try makeTestResponse(for: request, statusCode: 200))
+            }
+            if request.httpMethod == "GET", path == "/api/savings-accounts" {
+                XCTAssertNil(request.value(forHTTPHeaderField: "Fairshare-Capabilities"))
+                let data = Data(
+                    #"[{"id":1,"name":"Sparkonto","ownerId":null,"startDate":"2026-01-01","endDate":null}]"#
+                        .utf8
+                )
+                return (data, try makeTestResponse(for: request, statusCode: 200))
+            }
+            if request.httpMethod == "POST", path == "/api/savings-accounts" {
+                XCTAssertNil(request.value(forHTTPHeaderField: "Fairshare-Capabilities"))
+                let body = try XCTUnwrap(request.httpBody)
+                let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+                XCTAssertNil(json["iban"])
+                let data = Data(
+                    #"{"id":2,"name":"Tagesgeld","ownerId":1,"startDate":"2026-01-01","endDate":null}"#
+                        .utf8
+                )
+                return (data, try makeTestResponse(for: request, statusCode: 200))
+            }
+            XCTFail("Unexpected request: \(request.httpMethod ?? "?") \(path)")
+            throw APIError.invalidURL
+        }
+
+        let client = FairshareAPIClient(
+            baseURL: baseURL,
+            transport: transport,
+            tokenStore: tokenStore,
+            refreshCookieStore: cookieStore
+        )
+
+        _ = try await client.fetchCurrentUser()
+        let supported = await client.supportsBankAccounts()
+        XCTAssertFalse(supported)
+
+        let accounts = try await client.fetchBankAccounts()
+        XCTAssertEqual(accounts.first?.name, "Sparkonto")
+
+        let created = try await client.createBankAccount(
+            CreateBankAccountRequest(
+                name: "Tagesgeld",
+                ownerId: 1,
+                startDate: "2026-01-01",
+                endDate: nil,
+                iban: "DE89370400440532013000"
+            )
+        )
+        XCTAssertEqual(created.id, 2)
+    }
 }

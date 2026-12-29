@@ -13,6 +13,11 @@ struct MoreView: View {
         List {
             Section("Auswertung") {
                 NavigationLink {
+                    DKBImportView(auth: authStore, store: budgetStore)
+                } label: {
+                    Label("Umsätze", systemImage: "list.bullet.rectangle")
+                }
+                NavigationLink {
                     YearlyOverviewView(store: budgetStore, onOpenAccount: onOpenAccount)
                 } label: {
                     Label("Jahresübersicht", systemImage: "chart.bar")
@@ -33,13 +38,13 @@ struct MoreView: View {
                 }
 
                 NavigationLink {
-                    SavingsAccountsView(store: budgetStore)
+                    BankAccountsView(store: budgetStore)
                 } label: {
-                    Label("Sparkonten", systemImage: "building.columns")
+                    Label("Bankkonten", systemImage: "building.columns")
                 }
 
                 NavigationLink {
-                    DataTransferView(store: budgetStore)
+                    DataTransferView(auth: authStore, store: budgetStore)
                 } label: {
                     Label("Import / Export", systemImage: "arrow.up.arrow.down.circle")
                 }

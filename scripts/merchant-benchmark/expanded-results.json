@@ -1,0 +1,293 @@
+{
+  "training_names": 137450,
+  "validation_names": 3716,
+  "test_names": 3716,
+  "threshold": 0.79,
+  "baseline": {
+    "suggested": 1196,
+    "correct": 1047,
+    "wrong": 149,
+    "coverage": 0.3219,
+    "precision": 0.8754
+  },
+  "expanded": {
+    "suggested": 1203,
+    "correct": 1053,
+    "wrong": 150,
+    "coverage": 0.3237,
+    "precision": 0.8753
+  },
+  "hybrid": {
+    "suggested": 2087,
+    "correct": 1896,
+    "wrong": 191,
+    "coverage": 0.5616,
+    "precision": 0.9085
+  },
+  "ml_only_additions": {
+    "suggested": 884,
+    "correct": 843,
+    "wrong": 41,
+    "coverage": 0.2379,
+    "precision": 0.9536
+  },
+  "by_type": {
+    "Apotheke": {
+      "suggested": 36,
+      "correct": 35,
+      "wrong": 1,
+      "coverage": 0.12,
+      "precision": 0.9722
+    },
+    "Bäckerei": {
+      "suggested": 37,
+      "correct": 36,
+      "wrong": 1,
+      "coverage": 0.1233,
+      "precision": 0.973
+    },
+    "Café": {
+      "suggested": 72,
+      "correct": 71,
+      "wrong": 1,
+      "coverage": 0.24,
+      "precision": 0.9861
+    },
+    "Drogerie": {
+      "suggested": 11,
+      "correct": 0,
+      "wrong": 11,
+      "coverage": 0.0948,
+      "precision": 0.0
+    },
+    "Elektronik": {
+      "suggested": 93,
+      "correct": 91,
+      "wrong": 2,
+      "coverage": 0.31,
+      "precision": 0.9785
+    },
+    "Fitness": {
+      "suggested": 155,
+      "correct": 155,
+      "wrong": 0,
+      "coverage": 0.5167,
+      "precision": 1.0
+    },
+    "Mode": {
+      "suggested": 136,
+      "correct": 135,
+      "wrong": 1,
+      "coverage": 0.4533,
+      "precision": 0.9926
+    },
+    "Parken": {
+      "suggested": 44,
+      "correct": 41,
+      "wrong": 3,
+      "coverage": 0.1467,
+      "precision": 0.9318
+    },
+    "Restaurant": {
+      "suggested": 38,
+      "correct": 32,
+      "wrong": 6,
+      "coverage": 0.1267,
+      "precision": 0.8421
+    },
+    "Sportgeschäft": {
+      "suggested": 22,
+      "correct": 13,
+      "wrong": 9,
+      "coverage": 0.0733,
+      "precision": 0.5909
+    },
+    "Supermarkt": {
+      "suggested": 80,
+      "correct": 77,
+      "wrong": 3,
+      "coverage": 0.2667,
+      "precision": 0.9625
+    },
+    "Tankstelle": {
+      "suggested": 68,
+      "correct": 66,
+      "wrong": 2,
+      "coverage": 0.2267,
+      "precision": 0.9706
+    },
+    "Unterkunft": {
+      "suggested": 92,
+      "correct": 91,
+      "wrong": 1,
+      "coverage": 0.3067,
+      "precision": 0.9891
+    }
+  },
+  "teacher_examples": 13849,
+  "fixed_cutoff_model": {
+    "suggested": 1867,
+    "correct": 1762,
+    "wrong": 105,
+    "coverage": 0.5024,
+    "precision": 0.9438
+  },
+  "comparison": {
+    "rules": {
+      "suggested": 1196,
+      "correct": 1047,
+      "wrong": 149,
+      "coverage": 0.3219,
+      "precision": 0.8754
+    },
+    "model": {
+      "suggested": 1913,
+      "correct": 1803,
+      "wrong": 110,
+      "coverage": 0.5148,
+      "precision": 0.9425
+    },
+    "model_first": {
+      "suggested": 2080,
+      "correct": 1906,
+      "wrong": 174,
+      "coverage": 0.5597,
+      "precision": 0.9163
+    },
+    "rules_first": {
+      "suggested": 2080,
+      "correct": 1890,
+      "wrong": 190,
+      "coverage": 0.5597,
+      "precision": 0.9087
+    }
+  },
+  "overlap": {
+    "agree": 1011,
+    "disagree": 18,
+    "rules_only": 167,
+    "model_only": 884,
+    "neither": 1636
+  },
+  "conflicts_correct": {
+    "rules": 1,
+    "model": 17
+  },
+  "types": [
+    "Apotheke",
+    "Automobilclub",
+    "Autoservice",
+    "Autovermietung",
+    "Autowäsche",
+    "Babybedarf",
+    "Bargeld",
+    "Bastelbedarf",
+    "Baumarkt",
+    "Behörde",
+    "Buchhandlung",
+    "Bus & Bahn",
+    "Bäckerei",
+    "Café",
+    "Carsharing",
+    "Digitaldienste",
+    "Drogerie",
+    "Einrichtung",
+    "Einzelhandel",
+    "Elektronik",
+    "Energie",
+    "Fahrdienst",
+    "Feinkost",
+    "Finanzdienstleistung",
+    "Fitness",
+    "Fluggesellschaft",
+    "Freizeit",
+    "Friseur",
+    "Gaming",
+    "Garten & Blumen",
+    "Getränkehandel",
+    "Hosting",
+    "Hörakustik",
+    "Kino",
+    "Kita & Betreuung",
+    "Kochbox",
+    "Kosmetik",
+    "Krankenkasse",
+    "Ladestation",
+    "Lieferdienst",
+    "Metzgerei",
+    "Mobilität",
+    "Mode",
+    "Museum",
+    "Onlinehandel",
+    "Optiker",
+    "Parken",
+    "Post & Paket",
+    "Raststätte",
+    "Reise",
+    "Restaurant",
+    "Rundfunkbeitrag",
+    "Rösterei",
+    "Spielwaren",
+    "Sportgeschäft",
+    "Steuern",
+    "Streaming",
+    "Supermarkt",
+    "Tankstelle",
+    "Telefon & Internet",
+    "Tierarzt",
+    "Tierbedarf",
+    "Unterkunft",
+    "Vergleichsportal",
+    "Versicherung",
+    "Versorgung",
+    "Wohnen"
+  ],
+  "teacher_weight": 8,
+  "control_in_scope_predictions": {
+    "rules": 13,
+    "model": 56,
+    "model_first": 61,
+    "rules_first": 54
+  },
+  "controls": {
+    "total": 2000,
+    "original_type_predictions": 56
+  },
+  "diagnostics": {
+    "0.5": {
+      "suggested": 1571,
+      "correct": 1382,
+      "wrong": 189,
+      "coverage": 0.4228,
+      "precision": 0.8797
+    },
+    "0.8": {
+      "suggested": 848,
+      "correct": 810,
+      "wrong": 38,
+      "coverage": 0.2282,
+      "precision": 0.9552
+    },
+    "0.9": {
+      "suggested": 452,
+      "correct": 438,
+      "wrong": 14,
+      "coverage": 0.1216,
+      "precision": 0.969
+    },
+    "0.95": {
+      "suggested": 139,
+      "correct": 135,
+      "wrong": 4,
+      "coverage": 0.0374,
+      "precision": 0.9712
+    },
+    "0.99": {
+      "suggested": 1,
+      "correct": 1,
+      "wrong": 0,
+      "coverage": 0.0003,
+      "precision": 1.0
+    }
+  }
+}

@@ -11,3 +11,29 @@ ios/DerivedData
 ios/*.xcresult
 *.xcuserstate
 
+
+# Financial documents and local import samples. Generate synthetic fixtures in tests.
+*.[pP][dD][fF]
+*.[cC][sS][vV]
+*.[tT][sS][vV]
+*.[mM][tT]940
+*.[sS][tT][aA]
+*.[oO][fF][xX]
+*.[qQ][iI][fF]
+*.[qQ][fF][xX]
+*.[xX][lL][sS]*
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[hH][eE][iI][cC]
+*.[pP][nN][gG]
+*[kK]ontoauszug*
+*[kK]ontoauszuege*
+*[cC][aA][mM][tT]*.[xX][mM][lL]
+bank-statements/
+private-imports/
+# Allow new application artwork in the designated asset catalogs.
+!*.imageset/*.png
+!*.appiconset/*.png
+!**/Assets.xcassets/**/*.png
+/frontend/dist/
+fairshare-merchant-training*.json

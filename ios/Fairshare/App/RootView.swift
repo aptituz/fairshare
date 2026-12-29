@@ -13,6 +13,38 @@ struct RootView: View {
 
     @State private var hasOpenedSession = false
 
+    @State private var showSharedImport = false
+
+    @State private var documentURL: URL?
+    @State private var importError: String?
+    @State private var openingDocument = false
+
+    private var importScope: String? {
+        authStore.currentUser.map {
+            StatementInbox.scope(server: authStore.serverConfig.baseURLString, username: $0.username)
+        }
+    }
+
+    private func checkInbox() {
+        guard scenePhase == .active, !appLockStore.isLocked, let scope = importScope else { return }
+        if (try? StatementInbox.pending(scope)) != nil {
+            showSharedImport = true
+            return
+        }
+        guard let url = documentURL, !openingDocument else { return }
+        documentURL = nil
+        openingDocument = true
+        Task {
+            defer { openingDocument = false }
+            do {
+                let statement = try await Task.detached { try DKBStatement.read(url) }.value
+                guard scope == importScope else { return }
+                try StatementInbox.submit(statement, scope: scope)
+                if scenePhase == .active && !appLockStore.isLocked { showSharedImport = true }
+            } catch { importError = error.localizedDescription }
+        }
+    }
+
     private var shouldShowPrivacyCover: Bool {
         authStore.isAuthenticated
             && !appLockStore.isLocked
@@ -36,10 +68,47 @@ struct RootView: View {
                         appLockStore: appLockStore
                     )
                     .onAppear { hasOpenedSession = true }
+                    .sheet(isPresented: $showSharedImport) {
+                        NavigationStack {
+                            DKBImportView(auth: authStore, store: budgetStore, sharedSheet: true)
+                                .toolbar {
+                                    Button("Schließen") { showSharedImport = false }
+                                }
+                        }
+                    }
                 } else {
                     privacyCoverView
                 }
             }
+        }
+        .onOpenURL { url in
+            guard url.isFileURL else { return }
+            guard documentURL == nil, !openingDocument else {
+                importError = "Bitte den aktuellen Import zuerst abschließen."
+                return
+            }
+            documentURL = url
+            checkInbox()
+        }
+        .onChange(of: showSharedImport) { _, visible in
+            if !visible, documentURL != nil {
+                if let scope = importScope, (try? StatementInbox.pending(scope)) != nil {
+                    documentURL = nil
+                    importError = StatementInbox.Failure.pending.localizedDescription
+                } else {
+                    checkInbox()
+                }
+            }
+        }
+        .alert(
+            "Umsätze",
+            isPresented: Binding(
+                get: { importError != nil }, set: { if !$0 { importError = nil } }
+            )
+        ) {
+            Button("OK") { importError = nil }
+        } message: {
+            Text(importError ?? "")
         }
         .background {
             SecurityWindow(
@@ -59,6 +128,13 @@ struct RootView: View {
         .task {
             await authStore.bootstrap()
         }
+        .onChange(of: importScope, initial: true) { _, scope in
+            guard authStore.phase != .checkingSession else { return }
+            try? StatementInbox.activate(scope)
+            if scope == nil { showSharedImport = false }
+            checkInbox()
+        }
+        .onChange(of: appLockStore.isLocked) { _, _ in checkInbox() }
         .onChange(of: authStore.isAuthenticated) { _, isAuthenticated in
             if !isAuthenticated {
                 hasOpenedSession = false
@@ -67,6 +143,7 @@ struct RootView: View {
             appLockStore.handleAuthStateChanged(isAuthenticated: isAuthenticated)
         }
         .onChange(of: scenePhase) { _, newPhase in
+            defer { checkInbox() }
             appLockStore.handleScenePhaseChange(
                 newPhase,
                 isAuthenticated: authStore.isAuthenticated

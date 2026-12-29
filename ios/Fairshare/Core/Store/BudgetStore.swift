@@ -24,8 +24,10 @@ final class BudgetStore {
     private(set) var costSplit: MonthlyCostSplitResponse?
     private(set) var categories: [CategoryResponse] = []
     private(set) var persons: [PersonResponse] = []
-    private(set) var savingsAccounts: [SavingsAccountResponse] = []
+    private(set) var bankAccounts: [BankAccountResponse] = []
+    private(set) var supportsBankAccounts = false
     private(set) var budgetItems: [BudgetItemResponse] = []
+    private(set) var sharedBudgetItems: [BudgetItemResponse] = []
     private(set) var isLoading = false
     private(set) var isCostSplitLoading = false
     private(set) var isBudgetItemsLoading = false
@@ -83,7 +85,7 @@ final class BudgetStore {
             async let fetchedSummary = api.fetchMonthlySummary(month: targetMonth)
             async let fetchedCategories = api.fetchCategories()
             async let fetchedPersons = api.fetchPersons()
-            async let fetchedAccounts = api.fetchSavingsAccounts()
+            async let fetchedAccounts = api.fetchBankAccounts()
 
             let (summaryResp, categoriesResp, personsResp, accountsResp) = try await (
                 fetchedSummary,
@@ -96,7 +98,8 @@ final class BudgetStore {
             costSplit = nil
             categories = categoriesResp
             persons = personsResp
-            savingsAccounts = accountsResp
+            bankAccounts = accountsResp
+            supportsBankAccounts = await api.supportsBankAccounts()
             referenceDataLoaded = true
             isLoading = false
         } catch let apiError as APIError where apiError.isUnauthorized {
@@ -116,7 +119,7 @@ final class BudgetStore {
         do {
             async let fetchedCategories = api.fetchCategories()
             async let fetchedPersons = api.fetchPersons()
-            async let fetchedAccounts = api.fetchSavingsAccounts()
+            async let fetchedAccounts = api.fetchBankAccounts()
 
             let (categoriesResp, personsResp, accountsResp) = try await (
                 fetchedCategories,
@@ -125,7 +128,8 @@ final class BudgetStore {
             )
             categories = categoriesResp
             persons = personsResp
-            savingsAccounts = accountsResp
+            bankAccounts = accountsResp
+            supportsBankAccounts = await api.supportsBankAccounts()
             referenceDataLoaded = true
         } catch let apiError as APIError where apiError.isUnauthorized {
             reset()
@@ -175,6 +179,27 @@ final class BudgetStore {
         } catch {
             guard selectedMonth == targetMonth else { return }
             isCostSplitLoading = false
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func statementBudgetItems(for owner: Int64) async throws -> [BudgetItemResponse] {
+        try await performRequest { try await api.fetchBudgetItems(type: nil, month: nil, personId: owner, shared: nil) }
+    }
+
+    func loadSharedBudgetItems() async {
+        do {
+            let itemsResp = try await api.fetchBudgetItems(
+                type: nil,
+                month: nil,
+                personId: nil,
+                shared: true
+            )
+            sharedBudgetItems = itemsResp
+        } catch let apiError as APIError where apiError.isUnauthorized {
+            reset()
+            await onUnauthorized()
+        } catch {
             errorMessage = error.localizedDescription
         }
     }
@@ -272,8 +297,8 @@ final class BudgetStore {
         return persons.first(where: { $0.id == personId })?.name ?? "Gemeinsam"
     }
 
-    func savingsAccountName(for accountId: Int64) -> String {
-        savingsAccounts.first(where: { $0.id == accountId })?.name ?? "Unbekannt"
+    func bankAccountName(for accountId: Int64) -> String {
+        bankAccounts.first(where: { $0.id == accountId })?.name ?? "Unbekannt"
     }
 
     func reset() {
@@ -281,8 +306,10 @@ final class BudgetStore {
         costSplit = nil
         categories = []
         persons = []
-        savingsAccounts = []
+        bankAccounts = []
+        supportsBankAccounts = false
         budgetItems = []
+        sharedBudgetItems = []
         referenceDataLoaded = false
         activeBudgetItemFilter = nil
         errorMessage = nil
@@ -306,46 +333,51 @@ final class BudgetStore {
         try await performRequest { try await api.fetchYearlyExpenses(year: year, personId: personId) }
     }
 
-    func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse] {
+    func fetchWealthBalances(year: Int) async throws -> [BankAccountBalanceMonthResponse] {
         try await performRequest { try await api.fetchWealthBalances(year: year) }
     }
 
-    func createSavingsAccountBalance(
+    func createBankAccountBalance(
         accountId: Int64,
         date: String,
         amount: Decimal
     ) async throws {
         try await performMutation {
-            _ = try await api.createSavingsAccountBalance(
+            _ = try await api.createBankAccountBalance(
                 accountId: accountId,
-                request: CreateSavingsAccountBalanceRequest(balanceDate: date, balanceAmount: amount)
+                request: CreateBankAccountBalanceRequest(balanceDate: date, balanceAmount: amount)
             )
         }
     }
 
-    func createSavingsAccountBalancesBulk(
+    func createBankAccountBalancesBulk(
         date: String,
-        entries: [SavingsAccountBalanceInput]
+        entries: [BankAccountBalanceInput]
     ) async throws {
         try await performMutation {
-            _ = try await api.createSavingsAccountBalancesBulk(
-                CreateSavingsAccountBalancesRequest(balanceDate: date, balances: entries)
+            _ = try await api.createBankAccountBalancesBulk(
+                CreateBankAccountBalancesRequest(balanceDate: date, balances: entries)
             )
         }
     }
 
-    func deleteSavingsAccountBalance(id: Int64) async throws {
+    func deleteBankAccountBalance(id: Int64) async throws {
         try await performMutation {
-            try await api.deleteSavingsAccountBalance(id: id)
+            try await api.deleteBankAccountBalance(id: id)
         }
     }
 
     // MARK: - Budget Items CRUD & Lifecycle
 
-    func createBudgetItem(_ request: CreateBudgetItemRequest) async throws {
-        try await performBudgetItemMutation {
-            _ = try await api.createBudgetItem(request)
+    @discardableResult
+    func createBudgetItem(_ request: CreateBudgetItemRequest) async throws -> BudgetItemResponse {
+        let created = try await performBudgetItemMutation {
+            try await api.createBudgetItem(request)
         }
+        if request.personId == nil || !sharedBudgetItems.isEmpty {
+            await loadSharedBudgetItems()
+        }
+        return created
     }
 
     func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws {
@@ -518,56 +550,175 @@ final class BudgetStore {
         }
     }
 
-    // MARK: - Savings Accounts CRUD
+    // MARK: - Bank Accounts CRUD
 
-    func createSavingsAccount(
+    func createBankAccount(
         name: String,
         ownerId: Int64?,
         startDate: String,
-        endDate: String?
+        endDate: String?,
+        iban: String? = nil
     ) async throws {
         try await performMutation {
-            let created = try await api.createSavingsAccount(
-                CreateSavingsAccountRequest(
+            let trimmedIban = iban?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let created = try await api.createBankAccount(
+                CreateBankAccountRequest(
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     ownerId: ownerId,
                     startDate: startDate,
-                    endDate: endDate
+                    endDate: endDate,
+                    iban: trimmedIban?.isEmpty == true ? nil : trimmedIban
                 )
             )
-            savingsAccounts.append(created)
+            bankAccounts.append(created)
         }
     }
 
-    func updateSavingsAccount(
+    func updateBankAccount(
         id: Int64,
         name: String,
         ownerId: Int64?,
         startDate: String,
-        endDate: String?
+        endDate: String?,
+        iban: String? = nil
     ) async throws {
         try await performMutation {
-            let updated = try await api.updateSavingsAccount(
+            let trimmedIban = iban?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let updated = try await api.updateBankAccount(
                 id: id,
-                UpdateSavingsAccountRequest(
+                UpdateBankAccountRequest(
                     name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                     ownerId: ownerId,
                     startDate: startDate,
-                    endDate: endDate
+                    endDate: endDate,
+                    iban: trimmedIban?.isEmpty == true ? nil : trimmedIban
                 )
             )
-            if let index = savingsAccounts.firstIndex(where: { $0.id == id }) {
-                savingsAccounts[index] = updated
+            if let index = bankAccounts.firstIndex(where: { $0.id == id }) {
+                bankAccounts[index] = updated
             } else {
-                savingsAccounts.append(updated)
+                bankAccounts.append(updated)
             }
         }
     }
 
-    func deleteSavingsAccount(id: Int64) async throws {
+    func deleteBankAccount(id: Int64) async throws {
         try await performMutation {
-            try await api.deleteSavingsAccount(id: id)
-            savingsAccounts.removeAll { $0.id == id }
+            try await api.deleteBankAccount(id: id)
+            bankAccounts.removeAll { $0.id == id }
+        }
+    }
+
+    func ensureBankAccount(
+        iban: String,
+        destination: StatementDestination,
+        preferredName: String?,
+        startDate: String
+    ) async throws -> BankAccountResponse? {
+        guard await api.supportsBankAccounts() else { return nil }
+        let normalized = iban.filter { !$0.isWhitespace }.uppercased()
+        guard !normalized.isEmpty else { return nil }
+
+        if let existing = bankAccounts.first(where: { $0.normalizedIBAN == normalized }) {
+            return existing
+        }
+
+        switch destination {
+        case let .bankAccount(id):
+            return try await attachIBAN(normalized, to: id, startDate: startDate)
+        case .shared, .person:
+            let ownerId: Int64?
+            if case let .person(id) = destination {
+                ownerId = id
+            } else {
+                ownerId = nil
+            }
+            let fallbackName = StatementDestination.defaultBankAccountName(
+                iban: normalized,
+                destination: destination,
+                persons: persons
+            )
+            let trimmed = preferredName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let accountName = (trimmed?.isEmpty == false ? trimmed : nil) ?? fallbackName
+            do {
+                let created = try await performRequest {
+                    try await api.createBankAccount(
+                        CreateBankAccountRequest(
+                            name: accountName,
+                            ownerId: ownerId,
+                            startDate: startDate,
+                            endDate: nil,
+                            iban: normalized
+                        )
+                    )
+                }
+                bankAccounts.append(created)
+                return created
+            } catch let apiError as APIError {
+                if case let .httpError(statusCode, _, _, _, _) = apiError, statusCode == 409 {
+                    let refreshed = try await performRequest { try await api.fetchBankAccounts() }
+                    bankAccounts = refreshed
+                    if let matched = refreshed.first(where: { $0.normalizedIBAN == normalized }) {
+                        return matched
+                    }
+                }
+                throw apiError
+            }
+        }
+    }
+
+    private func attachIBAN(_ normalized: String, to id: Int64, startDate: String) async throws -> BankAccountResponse? {
+        guard let existing = bankAccounts.first(where: { $0.id == id }) else { return nil }
+        guard existing.normalizedIBAN == nil else { throw DKBStatement.Failure.account }
+        // Refresh before attaching so a cached empty IBAN cannot overwrite another device's link.
+        let latest = try await performRequest { try await api.fetchBankAccounts() }
+        bankAccounts = latest
+        if let match = latest.first(where: { $0.normalizedIBAN == normalized }) { return match }
+        guard let existing = latest.first(where: { $0.id == id }), existing.normalizedIBAN == nil else {
+            throw DKBStatement.Failure.account
+        }
+        let updated = try await performRequest {
+            try await api.updateBankAccount(
+                id: id,
+                UpdateBankAccountRequest(
+                    name: existing.name,
+                    ownerId: existing.ownerId,
+                    startDate: existing.startDate ?? startDate,
+                    endDate: existing.endDate,
+                    iban: normalized
+                )
+            )
+        }
+        if let index = bankAccounts.firstIndex(where: { $0.id == id }) {
+            bankAccounts[index] = updated
+        } else {
+            bankAccounts.append(updated)
+        }
+        return updated
+    }
+
+    // MARK: - Classification Rule Background Sync
+
+    func syncClassificationRules(
+        accountId: Int64,
+        profile: CategorizationProfile,
+        budgets: [BudgetItemResponse]
+    ) async -> ClassificationRuleSync.Result {
+        guard await api.supportsBankAccounts() else { return .init(profile: profile, failed: true) }
+        return await ClassificationRuleSync.sync(
+            accountId: accountId,
+            profile: profile,
+            api: api,
+            categories: categories,
+            budgets: budgets
+        )
+    }
+
+    func deleteStatementRules(accountId: Int64) async throws {
+        let rules = try await api.fetchClassificationRules(accountId: accountId)
+        for rule in rules where rule.bankAccountId == accountId {
+            if rule.matchType == .merchantAmount && rule.currency?.uppercased() != "EUR" { continue }
+            try await api.deleteClassificationRule(accountId: accountId, id: rule.id)
         }
     }
 
@@ -608,11 +759,20 @@ final class BudgetStore {
         try await performRequest(operation)
     }
 
-    private func performBudgetItemMutation(_ operation: () async throws -> Void) async throws {
-        try await performMutation(operation)
+    private func performBudgetItemMutation<T>(_ operation: () async throws -> T) async throws -> T {
+        isSaving = true
+        let result: T
+        do {
+            result = try await performRequest(operation)
+        } catch {
+            isSaving = false
+            throw error
+        }
+        isSaving = false
         invalidateMonthlyCaches()
         if let filter = activeBudgetItemFilter {
             await loadBudgetItems(type: filter.type, personId: filter.personId, shared: filter.shared)
         }
+        return result
     }
 }

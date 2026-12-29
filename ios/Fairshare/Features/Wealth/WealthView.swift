@@ -8,24 +8,24 @@ struct WealthView: View {
     @Bindable var store: BudgetStore
     let onOpenAccount: () -> Void
 
-    @State private var monthlyBalances: [SavingsAccountBalanceMonthResponse] = []
+    @State private var monthlyBalances: [BankAccountBalanceMonthResponse] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
 
     @State private var singleBalanceSheetTarget: BalanceEditContext?
     @State private var isBulkSheetPresented = false
-    @State private var balancePendingDeletion: SavingsAccountBalanceResponse?
+    @State private var balancePendingDeletion: BankAccountBalanceResponse?
 
     private struct BalanceEditContext: Identifiable {
         let id = UUID()
-        let editingBalance: SavingsAccountBalanceResponse?
+        let editingBalance: BankAccountBalanceResponse?
     }
 
     private var currentTotalBalance: Decimal {
         monthlyBalances.last?.totalBalance ?? .zero
     }
 
-    private var sortedMonthlyBalances: [SavingsAccountBalanceMonthResponse] {
+    private var sortedMonthlyBalances: [BankAccountBalanceMonthResponse] {
         monthlyBalances.sorted { $0.month > $1.month }
     }
 
@@ -156,7 +156,7 @@ struct WealthView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                     .listRowBackground(Color.clear)
             } footer: {
-                Text("Behalte den Gesamtstand deiner Sparkonten im Blick.")
+                Text("Behalte den Gesamtstand deiner Bankkonten im Blick.")
             }
 
             if let errorMessage {
@@ -239,7 +239,7 @@ struct WealthView: View {
         }
     }
 
-    private func monthSection(_ group: SavingsAccountBalanceMonthResponse) -> some View {
+    private func monthSection(_ group: BankAccountBalanceMonthResponse) -> some View {
         let sectionTitle = group.yearMonth?.displayTitle ?? group.month
         let isMuted = group.balances.isEmpty
         return Section(sectionTitle) {
@@ -250,7 +250,7 @@ struct WealthView: View {
                     }
                 } label: {
                     AmountRow(
-                        title: store.savingsAccountName(for: balance.savingsAccountId),
+                        title: store.bankAccountName(for: balance.bankAccountId),
                         subtitle: ISODateHelper.displayDate(balance.balanceDate),
                         amount: balance.balanceAmount
                     )
@@ -321,7 +321,7 @@ struct WealthView: View {
 
     private func deleteBalance(id: Int64) async {
         do {
-            try await store.deleteSavingsAccountBalance(id: id)
+            try await store.deleteBankAccountBalance(id: id)
             await loadWealth()
         } catch {
             errorMessage = error.localizedDescription
@@ -341,7 +341,7 @@ struct WealthView: View {
         "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
     ]
 
-    private func chartPoints(from entries: [SavingsAccountBalanceMonthResponse]) -> [WealthChartPoint] {
+    private func chartPoints(from entries: [BankAccountBalanceMonthResponse]) -> [WealthChartPoint] {
         entries.flatMap { entry -> [WealthChartPoint] in
             let label: String
             if let ym = entry.yearMonth {
@@ -372,7 +372,7 @@ struct WealthView: View {
 private struct BalanceFormSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var store: BudgetStore
-    let editingBalance: SavingsAccountBalanceResponse?
+    let editingBalance: BankAccountBalanceResponse?
     let onSaved: () -> Void
 
     @State private var selectedAccountId: Int64?
@@ -383,7 +383,7 @@ private struct BalanceFormSheet: View {
 
     init(
         store: BudgetStore,
-        editingBalance: SavingsAccountBalanceResponse?,
+        editingBalance: BankAccountBalanceResponse?,
         onSaved: @escaping () -> Void
     ) {
         self.store = store
@@ -395,7 +395,7 @@ private struct BalanceFormSheet: View {
             ?? ISODateHelper.date(from: ISODateHelper.monthStartISOString(for: store.selectedMonth))
             ?? Date()
         _date = State(initialValue: defaultDate)
-        _selectedAccountId = State(initialValue: editingBalance?.savingsAccountId)
+        _selectedAccountId = State(initialValue: editingBalance?.bankAccountId)
         _amountText = State(initialValue: DecimalInputParser.formatForInput(editingBalance?.balanceAmount))
     }
 
@@ -403,8 +403,8 @@ private struct BalanceFormSheet: View {
         ISODateHelper.isoString(from: date)
     }
 
-    private var availableAccounts: [SavingsAccountResponse] {
-        store.savingsAccounts.filter { $0.isActive(on: isoDate) }
+    private var availableAccounts: [BankAccountResponse] {
+        store.bankAccounts.filter { $0.isActive(on: isoDate) }
     }
 
     private var canSave: Bool {
@@ -418,10 +418,10 @@ private struct BalanceFormSheet: View {
                     DatePicker("Datum", selection: $date, displayedComponents: .date)
 
                     if availableAccounts.isEmpty {
-                        Text("Keine aktiven Sparkonten für dieses Datum.")
+                        Text("Keine aktiven Bankkonten für dieses Datum.")
                             .foregroundStyle(.secondary)
                     } else {
-                        Picker("Sparkonto", selection: $selectedAccountId) {
+                        Picker("Bankkonto", selection: $selectedAccountId) {
                             Text("Bitte wählen").tag(Optional<Int64>.none)
                             ForEach(availableAccounts) { account in
                                 if let id = account.id {
@@ -479,7 +479,7 @@ private struct BalanceFormSheet: View {
         Task {
             defer { isSaving = false }
             do {
-                try await store.createSavingsAccountBalance(
+                try await store.createBankAccountBalance(
                     accountId: accountId,
                     date: isoDate,
                     amount: amount
@@ -516,11 +516,11 @@ private struct BulkBalancesSheet: View {
         ISODateHelper.isoString(from: date)
     }
 
-    private var availableAccounts: [SavingsAccountResponse] {
-        store.savingsAccounts.filter { $0.isActive(on: isoDate) }
+    private var availableAccounts: [BankAccountResponse] {
+        store.bankAccounts.filter { $0.isActive(on: isoDate) }
     }
 
-    private var filledEntries: [SavingsAccountBalanceInput] {
+    private var filledEntries: [BankAccountBalanceInput] {
         availableAccounts.compactMap { account in
             guard let id = account.id,
                 let text = amountsByAccountId[id],
@@ -528,7 +528,7 @@ private struct BulkBalancesSheet: View {
             else {
                 return nil
             }
-            return SavingsAccountBalanceInput(savingsAccountId: id, balanceAmount: value)
+            return BankAccountBalanceInput(bankAccountId: id, balanceAmount: value)
         }
     }
 
@@ -539,9 +539,9 @@ private struct BulkBalancesSheet: View {
                     DatePicker("Datum", selection: $date, displayedComponents: .date)
                 }
 
-                Section("Sparkonten") {
+                Section("Bankkonten") {
                     if availableAccounts.isEmpty {
-                        Text("Keine aktiven Sparkonten für dieses Datum.")
+                        Text("Keine aktiven Bankkonten für dieses Datum.")
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(availableAccounts) { account in
@@ -594,7 +594,7 @@ private struct BulkBalancesSheet: View {
         Task {
             defer { isSaving = false }
             do {
-                try await store.createSavingsAccountBalancesBulk(date: isoDate, entries: entries)
+                try await store.createBankAccountBalancesBulk(date: isoDate, entries: entries)
                 onSaved()
                 dismiss()
             } catch {

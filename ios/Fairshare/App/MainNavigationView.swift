@@ -98,11 +98,12 @@ struct MainNavigationView: View {
                 }
                 Section("Datenerfassung") {
                     sidebarRow(.dataEntry)
+                    sidebarRow(.transactions)
                 }
                 Section("Stammdaten") {
                     sidebarRow(.categories)
                     sidebarRow(.persons)
-                    sidebarRow(.savingsAccounts)
+                    sidebarRow(.bankAccounts)
                     sidebarRow(.dataTransfer)
                 }
             }
@@ -150,10 +151,12 @@ struct MainNavigationView: View {
             CategoriesView(store: budgetStore)
         case .persons:
             PersonsView(store: budgetStore)
-        case .savingsAccounts:
-            SavingsAccountsView(store: budgetStore)
+        case .bankAccounts:
+            BankAccountsView(store: budgetStore)
+        case .transactions:
+            DKBImportView(auth: authStore, store: budgetStore)
         case .dataTransfer:
-            DataTransferView(store: budgetStore)
+            DataTransferView(auth: authStore, store: budgetStore)
         }
     }
 

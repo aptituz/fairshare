@@ -4,7 +4,12 @@
  */
 
 import { computed, ref } from "vue";
-import { requestJson as request } from "./authHttp";
+import {
+  bankAccountsEndpoint,
+  bankAccountsHeaders,
+  bankAccountsSupported,
+  requestJson as request
+} from "./authHttp";
 
 const flattenCategories = (items) =>
   items
@@ -27,7 +32,7 @@ const currentMonth = () => {
 export const useBudgetData = () => {
   const categories = ref([]);
   const persons = ref([]);
-  const savingsAccounts = ref([]);
+  const bankAccounts = ref([]);
   const budgetItems = ref([]);
   const summary = ref(null);
   const costSplit = ref(null);
@@ -62,8 +67,10 @@ export const useBudgetData = () => {
     persons.value = await request("/api/persons");
   };
 
-  const fetchSavingsAccounts = async () => {
-    savingsAccounts.value = await request("/api/savings-accounts");
+  const fetchBankAccounts = async () => {
+    bankAccounts.value = await request(bankAccountsEndpoint(), {
+      headers: bankAccountsHeaders()
+    });
   };
 
   const fetchMasterData = async () => {
@@ -72,7 +79,7 @@ export const useBudgetData = () => {
       await Promise.all([
         fetchCategories(),
         fetchPersons(),
-        fetchSavingsAccounts()
+        fetchBankAccounts()
       ]);
     } catch (err) {
       error.value = err?.message || "Stammdaten konnten nicht geladen werden.";
@@ -128,7 +135,7 @@ export const useBudgetData = () => {
     }
   };
 
-  const deleteSavingsAccountBalance = async (id) => {
+  const deleteBankAccountBalance = async (id) => {
     error.value = "";
     try {
       await request(`/api/wealth/balances/${id}`, { method: "DELETE" });
@@ -142,7 +149,9 @@ export const useBudgetData = () => {
   const exportData = async () => {
     error.value = "";
     try {
-      return await request("/api/data/export");
+      return await request("/api/data/export", {
+        headers: bankAccountsHeaders()
+      });
     } catch (err) {
       error.value = err?.message || "Export fehlgeschlagen.";
       return null;
@@ -394,7 +403,7 @@ export const useBudgetData = () => {
     }
   };
 
-  const createSavingsAccount = async (name, ownerId, startDate, endDate) => {
+  const createBankAccount = async (name, ownerId, startDate, endDate, iban = null) => {
     if (!name.trim()) {
       error.value = "Bitte einen gueltigen Namen angeben.";
       return false;
@@ -405,29 +414,31 @@ export const useBudgetData = () => {
     }
     error.value = "";
     try {
-      const created = await request("/api/savings-accounts", {
+      const payload = {
+        name: name.trim(),
+        ownerId,
+        startDate,
+        endDate: endDate || null,
+        ...(bankAccountsSupported.value ? { iban: iban?.trim() || null } : {})
+      };
+      const created = await request(bankAccountsEndpoint(), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          ownerId,
-          startDate,
-          endDate: endDate || null
-        })
+        headers: { "Content-Type": "application/json", ...bankAccountsHeaders() },
+        body: JSON.stringify(payload)
       });
       if (created) {
-        savingsAccounts.value = [...savingsAccounts.value, created];
+        bankAccounts.value = [...bankAccounts.value, created];
       } else {
-        await fetchSavingsAccounts();
+        await fetchBankAccounts();
       }
       return true;
     } catch (err) {
-      error.value = err?.message || "Spar-Konto konnte nicht gespeichert werden.";
+      error.value = err?.message || "Bankkonto konnte nicht gespeichert werden.";
       return false;
     }
   };
 
-  const updateSavingsAccount = async (id, name, ownerId, startDate, endDate) => {
+  const updateBankAccount = async (id, name, ownerId, startDate, endDate, iban = null) => {
     if (!name.trim()) {
       error.value = "Bitte einen gueltigen Namen angeben.";
       return false;
@@ -438,44 +449,49 @@ export const useBudgetData = () => {
     }
     error.value = "";
     try {
-      const updated = await request(`/api/savings-accounts/${id}`, {
+      const payload = {
+        name: name.trim(),
+        ownerId,
+        startDate,
+        endDate: endDate || null,
+        ...(bankAccountsSupported.value ? { iban: iban?.trim() || null } : {})
+      };
+      const updated = await request(`${bankAccountsEndpoint()}/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          ownerId,
-          startDate,
-          endDate: endDate || null
-        })
+        headers: { "Content-Type": "application/json", ...bankAccountsHeaders() },
+        body: JSON.stringify(payload)
       });
       if (updated) {
-        savingsAccounts.value = savingsAccounts.value.map((account) =>
+        bankAccounts.value = bankAccounts.value.map((account) =>
           account.id === id ? updated : account
         );
       } else {
-        await fetchSavingsAccounts();
+        await fetchBankAccounts();
       }
       return true;
     } catch (err) {
-      error.value = err?.message || "Spar-Konto konnte nicht aktualisiert werden.";
+      error.value = err?.message || "Bankkonto konnte nicht aktualisiert werden.";
       return false;
     }
   };
 
-  const deleteSavingsAccount = async (id) => {
+  const deleteBankAccount = async (id) => {
     error.value = "";
     try {
-      await request(`/api/savings-accounts/${id}`, { method: "DELETE" });
-      savingsAccounts.value = savingsAccounts.value.filter((account) => account.id !== id);
+      await request(`${bankAccountsEndpoint()}/${id}`, {
+        method: "DELETE",
+        headers: bankAccountsHeaders()
+      });
+      bankAccounts.value = bankAccounts.value.filter((account) => account.id !== id);
     } catch (err) {
-      error.value = err?.message || "Spar-Konto konnte nicht geloescht werden.";
+      error.value = err?.message || "Bankkonto konnte nicht geloescht werden.";
     }
   };
 
-  const createSavingsAccountBalance = async (accountId, balanceDate, balanceAmount) => {
+  const createBankAccountBalance = async (accountId, balanceDate, balanceAmount) => {
     const numericAmount = Number(balanceAmount);
     if (!accountId) {
-      error.value = "Bitte ein Sparkonto waehlen.";
+      error.value = "Bitte ein Bankkonto waehlen.";
       return false;
     }
     if (!balanceDate) {
@@ -503,23 +519,23 @@ export const useBudgetData = () => {
     }
   };
 
-  const createSavingsAccountBalancesBulk = async (balanceDate, balances) => {
+  const createBankAccountBalancesBulk = async (balanceDate, balances) => {
     if (!balanceDate) {
       error.value = "Bitte ein Datum waehlen.";
       return false;
     }
     if (!Array.isArray(balances) || balances.length === 0) {
-      error.value = "Bitte mindestens ein Sparkonto auswaehlen.";
+      error.value = "Bitte mindestens ein Bankkonto auswaehlen.";
       return false;
     }
     const payload = balances
-      .filter((entry) => entry.savingsAccountId)
+      .filter((entry) => entry.bankAccountId || entry.savingsAccountId)
       .map((entry) => ({
-        savingsAccountId: entry.savingsAccountId,
+        savingsAccountId: entry.bankAccountId || entry.savingsAccountId,
         balanceAmount: Number(entry.balanceAmount || 0)
       }));
     if (payload.length === 0) {
-      error.value = "Bitte mindestens ein Sparkonto auswaehlen.";
+      error.value = "Bitte mindestens ein Bankkonto auswaehlen.";
       return false;
     }
     error.value = "";
@@ -884,7 +900,7 @@ export const useBudgetData = () => {
   return {
     categories,
     persons,
-    savingsAccounts,
+    bankAccounts,
     budgetItems,
     summary,
     costSplit,
@@ -907,15 +923,15 @@ export const useBudgetData = () => {
     deleteCategory,
     createPerson,
     updatePerson,
-    createSavingsAccount,
-    updateSavingsAccount,
-    deleteSavingsAccount,
+    createBankAccount,
+    updateBankAccount,
+    deleteBankAccount,
     exportData,
     importData,
     fetchWealthBalances,
-    createSavingsAccountBalance,
-    deleteSavingsAccountBalance,
-    createSavingsAccountBalancesBulk,
+    createBankAccountBalance,
+    deleteBankAccountBalance,
+    createBankAccountBalancesBulk,
     fetchYearlySummary,
     fetchExpenseYearlySummary,
     fetchBudgetItemDueDates,

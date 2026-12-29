@@ -15,7 +15,7 @@ actor StubFairshareAPI: FairshareAPIProviding {
     var changePasswordResult: Result<AuthResponse, Error> = .success(AuthResponse(token: "new-jwt"))
     var categoriesResult: Result<[CategoryResponse], Error> = .success([])
     var personsResult: Result<[PersonResponse], Error> = .success([])
-    var savingsAccountsResult: Result<[SavingsAccountResponse], Error> = .success([])
+    var bankAccountsResult: Result<[BankAccountResponse], Error> = .success([])
     var budgetItemsResult: Result<[BudgetItemResponse], Error> = .success([])
     var monthlySummaryHandler: @Sendable (YearMonth) throws -> MonthlySummaryResponse = { _ in
         throw APIError.networkError("Not configured")
@@ -40,20 +40,20 @@ actor StubFairshareAPI: FairshareAPIProviding {
     var yearlyExpensesHandler: @Sendable (Int, Int64?) throws -> YearlyExpenseSummaryResponse = { year, _ in
         YearlyExpenseSummaryResponse(year: year, months: [])
     }
-    var wealthBalancesResult: [SavingsAccountBalanceMonthResponse] = []
+    var wealthBalancesResult: [BankAccountBalanceMonthResponse] = []
     var exportPayloadData = Data("{\"version\":1}".utf8)
     var importedPayloads: [Data] = []
     var logoutCount = 0
     var categoriesFetchCount = 0
     var personsFetchCount = 0
-    var savingsAccountsFetchCount = 0
+    var bankAccountsFetchCount = 0
 
     func setStatusResult(_ result: Result<AuthStatusResponse, Error>) { statusResult = result }
     func setTokenPresent(_ value: Bool) { tokenPresent = value }
     func setRefreshResult(_ value: Bool) { refreshResult = value }
     func setCategoriesResult(_ result: Result<[CategoryResponse], Error>) { categoriesResult = result }
     func setPersonsResult(_ result: Result<[PersonResponse], Error>) { personsResult = result }
-    func setSavingsAccountsResult(_ result: Result<[SavingsAccountResponse], Error>) { savingsAccountsResult = result }
+    func setBankAccountsResult(_ result: Result<[BankAccountResponse], Error>) { bankAccountsResult = result }
     func setBudgetItemsResult(_ result: Result<[BudgetItemResponse], Error>) { budgetItemsResult = result }
     func setMonthlySummaryHandler(_ handler: @escaping @Sendable (YearMonth) throws -> MonthlySummaryResponse) {
         monthlySummaryHandler = handler
@@ -142,49 +142,49 @@ actor StubFairshareAPI: FairshareAPIProviding {
 
     func setPersonPassword(id: Int64, newPassword: String) async throws {}
 
-    func fetchSavingsAccounts() async throws -> [SavingsAccountResponse] {
-        savingsAccountsFetchCount += 1
-        return try savingsAccountsResult.get()
+    func fetchBankAccounts() async throws -> [BankAccountResponse] {
+        bankAccountsFetchCount += 1
+        return try bankAccountsResult.get()
     }
 
-    func createSavingsAccount(_ request: CreateSavingsAccountRequest) async throws -> SavingsAccountResponse {
-        SavingsAccountResponse(id: 99, name: request.name, ownerId: request.ownerId, startDate: request.startDate, endDate: request.endDate)
+    func createBankAccount(_ request: CreateBankAccountRequest) async throws -> BankAccountResponse {
+        BankAccountResponse(id: 99, name: request.name, ownerId: request.ownerId, startDate: request.startDate, endDate: request.endDate)
     }
 
-    func updateSavingsAccount(id: Int64, _ request: UpdateSavingsAccountRequest) async throws -> SavingsAccountResponse {
-        SavingsAccountResponse(id: id, name: request.name, ownerId: request.ownerId, startDate: request.startDate, endDate: request.endDate)
+    func updateBankAccount(id: Int64, _ request: UpdateBankAccountRequest) async throws -> BankAccountResponse {
+        BankAccountResponse(id: id, name: request.name, ownerId: request.ownerId, startDate: request.startDate, endDate: request.endDate)
     }
 
-    func deleteSavingsAccount(id: Int64) async throws {}
+    func deleteBankAccount(id: Int64) async throws {}
 
-    func fetchWealthBalances(year: Int) async throws -> [SavingsAccountBalanceMonthResponse] { wealthBalancesResult }
+    func fetchWealthBalances(year: Int) async throws -> [BankAccountBalanceMonthResponse] { wealthBalancesResult }
 
-    func createSavingsAccountBalance(
+    func createBankAccountBalance(
         accountId: Int64,
-        request: CreateSavingsAccountBalanceRequest
-    ) async throws -> SavingsAccountBalanceResponse {
-        SavingsAccountBalanceResponse(
+        request: CreateBankAccountBalanceRequest
+    ) async throws -> BankAccountBalanceResponse {
+        BankAccountBalanceResponse(
             id: 1,
-            savingsAccountId: accountId,
+            bankAccountId: accountId,
             balanceDate: request.balanceDate,
             balanceAmount: request.balanceAmount
         )
     }
 
-    func createSavingsAccountBalancesBulk(
-        _ request: CreateSavingsAccountBalancesRequest
-    ) async throws -> [SavingsAccountBalanceResponse] {
+    func createBankAccountBalancesBulk(
+        _ request: CreateBankAccountBalancesRequest
+    ) async throws -> [BankAccountBalanceResponse] {
         request.balances.enumerated().map { idx, entry in
-            SavingsAccountBalanceResponse(
+            BankAccountBalanceResponse(
                 id: Int64(idx + 1),
-                savingsAccountId: entry.savingsAccountId,
+                bankAccountId: entry.bankAccountId,
                 balanceDate: request.balanceDate,
                 balanceAmount: entry.balanceAmount
             )
         }
     }
 
-    func deleteSavingsAccountBalance(id: Int64) async throws {}
+    func deleteBankAccountBalance(id: Int64) async throws {}
 
     func fetchBudgetItems(
         type: BudgetItemType?,

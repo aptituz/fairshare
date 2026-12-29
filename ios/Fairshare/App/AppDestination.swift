@@ -41,7 +41,8 @@ enum SidebarDestination: String, CaseIterable, Identifiable, Hashable {
     case dataEntry
     case categories
     case persons
-    case savingsAccounts
+    case bankAccounts
+    case transactions
     case dataTransfer
 
     var id: String { rawValue }
@@ -55,7 +56,8 @@ enum SidebarDestination: String, CaseIterable, Identifiable, Hashable {
         case .dataEntry: return "Datenerfassung"
         case .categories: return "Kategorien"
         case .persons: return "Personen"
-        case .savingsAccounts: return "Sparkonten"
+        case .bankAccounts: return "Bankkonten"
+        case .transactions: return "Umsätze"
         case .dataTransfer: return "Import / Export"
         }
     }
@@ -69,7 +71,8 @@ enum SidebarDestination: String, CaseIterable, Identifiable, Hashable {
         case .dataEntry: return "list.bullet.rectangle"
         case .categories: return "tag"
         case .persons: return "person.3"
-        case .savingsAccounts: return "building.columns"
+        case .bankAccounts: return "building.columns"
+        case .transactions: return "list.bullet.rectangle"
         case .dataTransfer: return "arrow.up.arrow.down.circle"
         }
     }
