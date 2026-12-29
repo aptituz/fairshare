@@ -9,13 +9,13 @@ final class DKBStatementTests: XCTestCase {
     // Use only invented data in these fixtures.
     // CSV column layout cross-checked against https://smartkontoauszug.de/blog/dkb-csv-export
     private let csv = """
-    "Girokonto";"DE00 1203 0000 0000 0000 00"
+        "Girokonto";"DE00 1203 0000 0000 0000 00"
 
-    "Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"
-    01.12.26;01.12.26;Gebucht;Wir;Markt;"Einkauf; Obst";Ausgang;;-12,34;;;
-    02.12.26;;Vorgemerkt;Wir;Laden;Karte;Ausgang;;-5,00;;;
-    03.12.26;03.12.26;Gebucht;Firma;Wir;Gutschrift;Eingang;;1.234,56;;;
-    """
+        "Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"
+        01.12.26;01.12.26;Gebucht;Wir;Markt;"Einkauf; Obst";Ausgang;;-12,34;;;
+        02.12.26;;Vorgemerkt;Wir;Laden;Karte;Ausgang;;-5,00;;;
+        03.12.26;03.12.26;Gebucht;Firma;Wir;Gutschrift;Eingang;;1.234,56;;;
+        """
 
     func testDetectsBankFromAccountInsteadOfCounterparty() throws {
         XCTAssertEqual(StatementBank.detect(iban: "DE00 1203 0000 0000 0000 00"), .dkb)
@@ -29,10 +29,12 @@ final class DKBStatementTests: XCTestCase {
 
     func testCSV() throws {
         let statement = try DKBStatement.csv(csv.replacingOccurrences(of: "\n", with: "\r\n"))
-        XCTAssertEqual(statement.bookings, [
-            DKBBooking(date: "2026-12-01", details: "Markt · Einkauf; Obst", cents: -1234),
-            DKBBooking(date: "2026-12-03", details: "Firma · Gutschrift", cents: 123456)
-        ])
+        XCTAssertEqual(
+            statement.bookings,
+            [
+                DKBBooking(date: "2026-12-01", details: "Markt · Einkauf; Obst", cents: -1234),
+                DKBBooking(date: "2026-12-03", details: "Firma · Gutschrift", cents: 123456),
+            ])
         for invalid in ["31.02.26", "01.13.26"] {
             XCTAssertThrowsError(try DKBStatement.csv(csv.replacingOccurrences(of: "01.12.26", with: invalid)))
         }
@@ -40,14 +42,18 @@ final class DKBStatementTests: XCTestCase {
     }
 
     // All values are invented. Match the Girokonto table, multiline descriptions and trailing appendix.
-    @MainActor private func readFixture(closing: String = "1.222,66", debit: String = "-27,34", appendix: String = "Rechnungsabschluss: Anlage 1",
-                                        secondPage: Int = 2, day: String = "03.02.2025") throws -> DKBStatement {
+    @MainActor private func readFixture(
+        closing: String = "1.222,66", debit: String = "-27,34", appendix: String = "Rechnungsabschluss: Anlage 1",
+        secondPage: Int = 2, day: String = "03.02.2025"
+    ) throws -> DKBStatement {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
         defer { try? FileManager.default.removeItem(at: url) }
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
         try renderer.writePDF(to: url) { context in
-            func label(_ text: String, _ x: CGFloat, _ y: CGFloat, bold: Bool = false,
-                       right: Bool = false, color: UIColor = .black) {
+            func label(
+                _ text: String, _ x: CGFloat, _ y: CGFloat, bold: Bool = false,
+                right: Bool = false, color: UIColor = .black
+            ) {
                 let font = bold ? UIFont.boldSystemFont(ofSize: 9) : UIFont.systemFont(ofSize: 9)
                 let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
                 let width = (text as NSString).size(withAttributes: attributes).width
@@ -134,8 +140,9 @@ final class DKBStatementTests: XCTestCase {
         let statement = try readFixture()
         XCTAssertEqual(statement.iban, "DE00120300000000000000")
         XCTAssertEqual(statement.bookings.map(\.cents), [-2734, 25000])
-        XCTAssertEqual(statement.bookings.first?.details,
-                       "Basislastschrift\nMusterladen Einkauf\nTESTREFERENZ0001\nGläubiger-ID: DE00TEST000000")
+        XCTAssertEqual(
+            statement.bookings.first?.details,
+            "Basislastschrift\nMusterladen Einkauf\nTESTREFERENZ0001\nGläubiger-ID: DE00TEST000000")
         XCTAssertEqual(statement.bookings.last?.details, "Gutschrift\nBeispiel GmbH")
     }
 
@@ -214,7 +221,8 @@ extension DKBStatementTests {
         XCTAssertEqual(row.creditorID, creditor)
         XCTAssertNil(DKBBooking.validIBAN(iban, excluding: iban))
         XCTAssertNil(DKBBooking.validIBAN("DE10000000000000000001", excluding: "other"))
-        var pdf = DKBBooking(date: "2025-01-01", details: "Basislastschrift\nTest\nIBAN: \(iban)\nTEST Gläubiger-ID:\n\(creditor)", cents: -100)
+        var pdf = DKBBooking(
+            date: "2025-01-01", details: "Basislastschrift\nTest\nIBAN: \(iban)\nTEST Gläubiger-ID:\n\(creditor)", cents: -100)
         pdf.readStatementIdentifiers(excluding: "other")
         XCTAssertEqual(pdf.counterpartyIBAN, iban)
         XCTAssertEqual(pdf.creditorID, creditor)

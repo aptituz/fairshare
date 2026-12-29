@@ -69,7 +69,8 @@ struct DKBLedger: Codable, Equatable {
     static func commit(_ base: Self?, draft: Self?, profile: CategorizationProfile, file: URL) throws -> Self {
         let current = try load(file)
         guard current?.revision == base?.revision, current?.iban == base?.iban,
-              var result = base ?? draft else { throw Conflict.stale }
+            var result = base ?? draft
+        else { throw Conflict.stale }
         if base != nil, let draft {
             guard result.iban == draft.iban else { throw DKBStatement.Failure.account }
             result.bookings.append(contentsOf: draft.bookings)

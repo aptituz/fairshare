@@ -21,7 +21,7 @@ final class MerchantDetectorTests: XCTestCase {
             ("Basislastschrift\nGothaer Allgemeine Versicherung AG", "Gothaer"),
             ("HUK-COBURG Versicherung", "HUK-COBURG"),
             ("Stadtwerke Beispielstadt GmbH", "Stadtwerke Beispielstadt"),
-            ("Kauflannd", "Kaufland"), ("dm-drogerie markt", "dm")
+            ("Kauflannd", "Kaufland"), ("dm-drogerie markt", "dm"),
         ] {
             XCTAssertEqual(MerchantDetector.name(in: text), expected, text)
         }
@@ -35,7 +35,7 @@ final class MerchantDetectorTests: XCTestCase {
             ("GOLDCAR SPAIN SL", "Goldcar"), ("CENTAURORENTACAR", "Centauro"),
             ("OK MOBILITY / PMI", "OK Mobility"), ("RECORD GO ALQUILER", "Record go"),
             ("CICAR1234", "CICAR"), ("PAYPAL *CABRERAMEDINA", "Cabrera Medina"),
-            ("HIPER RENT A CAR", "Hiper Rent a Car"), ("WIBER RENT", "Wiber")
+            ("HIPER RENT A CAR", "Hiper Rent a Car"), ("WIBER RENT", "Wiber"),
         ] {
             XCTAssertEqual(MerchantDetector.name(in: text), expected, text)
         }
@@ -45,8 +45,10 @@ final class MerchantDetectorTests: XCTestCase {
     }
 
     func testMuellerStoreAndPersonalNames() {
-        for text in ["Kartenzahlung\nMUELLER.SHOP.0123.0.TEST/DE", "MÜLLER 0123", "MUELLER FIL. 42", "MULLER HANDELS GMBH", "Drogerie Müller",
-                     "Kartenzahlung\nMÜLLER", "MUELLERDROGERIE"] {
+        for text in [
+            "Kartenzahlung\nMUELLER.SHOP.0123.0.TEST/DE", "MÜLLER 0123", "MUELLER FIL. 42", "MULLER HANDELS GMBH", "Drogerie Müller",
+            "Kartenzahlung\nMÜLLER", "MUELLERDROGERIE",
+        ] {
             XCTAssertEqual(MerchantDetector.name(in: text), "Müller", text)
         }
         for text in ["Überweisung\nMüller", "Anna Müller", "Müller Bau GmbH", "Müller, Max"] {
@@ -77,8 +79,10 @@ final class MerchantDetectorTests: XCTestCase {
     }
 
     func testAvoidsMisleadingReferences() {
-        for text in ["", "Kartenzahlung", "Muster GmbH · REWE Einkauf", "PayPal Europe", "BREWER",
-                     "Überweisung\nMusterfirma\nNetflix", "DB", "REWErt", "Test Total Summe", "Shellfish", "Testperson · Amazon"] {
+        for text in [
+            "", "Kartenzahlung", "Muster GmbH · REWE Einkauf", "PayPal Europe", "BREWER",
+            "Überweisung\nMusterfirma\nNetflix", "DB", "REWErt", "Test Total Summe", "Shellfish", "Testperson · Amazon",
+        ] {
             XCTAssertNil(MerchantDetector.name(in: text), text)
         }
     }
@@ -92,7 +96,7 @@ extension MerchantDetectorTests {
             ("APOLLO.OPTIK", "Apollo Optik"), ("TKMAXX0123", "TK Maxx"),
             ("SIGNAL-IDUNA", "Signal Iduna"), ("EASYPARK", "EasyPark"),
             ("REWE Markt", "REWE"), ("KARTENZAHLUNG\nEASYpark", "EasyPark"),
-            ("Deutsche Glasfaser", "Deutsche Glasfaser"), ("HAGEBAUMARKT", "hagebaumarkt")
+            ("Deutsche Glasfaser", "Deutsche Glasfaser"), ("HAGEBAUMARKT", "hagebaumarkt"),
         ] {
             XCTAssertEqual(MerchantDetector.name(in: text), expected, text)
         }
@@ -103,8 +107,10 @@ extension MerchantDetectorTests {
         XCTAssertEqual(MerchantDetector.extractedBusiness(in: "Kartenzahlung\nCAFÉ.TEST.1234/TEST/DE"), "CAFÉ TEST")
         XCTAssertEqual(MerchantDetector.extractedBusiness(in: "Kartenzahlung onl\nSUMUP * TEST.SHOP/DE"), "TEST SHOP")
         XCTAssertEqual(MerchantDetector.extractedBusiness(in: "Basislastschrift\nBeispiel Energie GmbH 123"), "Beispiel Energie")
-        for text in ["Überweisung\nMax Muster", "Kartenzahlung\n1234567", "Basislastschrift\nPayPal Europe GmbH",
-                     "Kartenzahlung\nVISA.1234", "Kartenzahlung\nPAYPAL *123456", "Basislastschrift\nTestperson"] {
+        for text in [
+            "Überweisung\nMax Muster", "Kartenzahlung\n1234567", "Basislastschrift\nPayPal Europe GmbH",
+            "Kartenzahlung\nVISA.1234", "Kartenzahlung\nPAYPAL *123456", "Basislastschrift\nTestperson",
+        ] {
             XCTAssertNil(MerchantDetector.extractedBusiness(in: text))
         }
     }
@@ -112,21 +118,24 @@ extension MerchantDetectorTests {
 
 extension MerchantDetectorTests {
     func testOpenEnrichmentFallback() throws {
-        for (_, _, pattern) in OpenEnrichment.rules {
+        for rule in OpenEnrichment.rules {
+            let pattern = rule.pattern
             _ = try NSRegularExpression(pattern: pattern, options: .caseInsensitive)
         }
         for (text, merchant, type) in [
             ("SUMUP *OMIO TEST", "Omio", "Reise"),
             ("LS Zaya Club Beispiel", "Zaya Club", "Freizeit"), ("AER MALAGA FINANCIERA", "Aena - Málaga Airport", "Reise"),
             ("MANOLO BAKES CC MUELL", "Manolo Bakes - Muelle Uno", "Bäckerei"),
-            ("7-ELEVEN 123", "7-Eleven", "Supermarkt"), ("CHATGPT *TEST", "OpenAI", "Digitaldienste")
+            ("7-ELEVEN 123", "7-Eleven", "Supermarkt"), ("CHATGPT *TEST", "OpenAI", "Digitaldienste"),
         ] {
             let name = MerchantDetector.name(in: "Kartenzahlung\n" + text)
             XCTAssertEqual(name, merchant, text)
             XCTAssertEqual(name.flatMap(MerchantDetector.businessType), type, text)
         }
-        for text in ["Überweisung\nClaude Beispiel\nOmio", "Kartenzahlung\nCITIBANK EUROPE",
-                     "Kartenzahlung\nBAU", "Überweisung\nBP Beispiel", "Kartenzahlung\nOmiohaus"] {
+        for text in [
+            "Überweisung\nClaude Beispiel\nOmio", "Kartenzahlung\nCITIBANK EUROPE",
+            "Kartenzahlung\nBAU", "Überweisung\nBP Beispiel", "Kartenzahlung\nOmiohaus",
+        ] {
             XCTAssertNil(MerchantDetector.name(in: text), text)
         }
     }
@@ -136,7 +145,7 @@ extension MerchantDetectorTests {
         for (text, name, type) in [
             ("SUMUP..RESTAURANT.TEST/ORT", "RESTAURANT TEST", "Restaurant"),
             ("Parkhaus Musterplatz", "Parkhaus Musterplatz", "Parken"),
-            ("SPC.Koffiesalon.Beispiel", "Koffiesalon Beispiel", "Café")
+            ("SPC.Koffiesalon.Beispiel", "Koffiesalon Beispiel", "Café"),
         ] {
             let extracted = MerchantDetector.extractedBusiness(in: text + marker)
             XCTAssertEqual(extracted, name)
@@ -165,7 +174,7 @@ extension MerchantDetectorTests {
             ("Action House/Mönchengladbach", "Action House", "Freizeit"),
             ("Break Dance/Duesseldorf", "Bruch Break Dance", "Freizeit"),
             ("Simons Brotkörbchen/Düsseldorf", "Simons Brotkörbchen", "Bäckerei"),
-            ("Cafe Alma am Mariendom/Velbert", "Café Alma am Mariendom", "Café")
+            ("Cafe Alma am Mariendom/Velbert", "Café Alma am Mariendom", "Café"),
         ] {
             let detected = MerchantDetector.name(in: "Kartenzahlung\nSumUp * " + text + "/DE")
             XCTAssertEqual(detected, name)
@@ -197,8 +206,10 @@ extension MerchantDetectorTests {
     }
 
     func testRestaurantBrandsAndAbbreviations() {
-        for text in ["60.SECONDS.TO.NAPOLI", "60SECONDSTONAPOLI", "60SECONDS TO NAPOLI",
-                     "SUMUP *60 SECONDSTONAPOLI", "The ASH", "BONA.ME", "PURiNO", "OKINII", "Frittenwerk"] {
+        for text in [
+            "60.SECONDS.TO.NAPOLI", "60SECONDSTONAPOLI", "60SECONDS TO NAPOLI",
+            "SUMUP *60 SECONDSTONAPOLI", "The ASH", "BONA.ME", "PURiNO", "OKINII", "Frittenwerk",
+        ] {
             let name = MerchantDetector.name(in: "Kartenzahlung\n" + text + "/TEST")
             XCTAssertEqual(name.flatMap(MerchantDetector.businessType), "Restaurant", text)
         }
@@ -238,8 +249,10 @@ extension MerchantDetectorTests {
     }
 
     func testMultilingualSupermarketLabels() {
-        for text in ["Germán Supermarkt", "TEST.SUPERMARKET", "Supermercat Exemple", "Super Market",
-                     "Super-Markt", "Supermercados Ejemplo", "Supermercats"] {
+        for text in [
+            "Germán Supermarkt", "TEST.SUPERMARKET", "Supermercat Exemple", "Super Market",
+            "Super-Markt", "Supermercados Ejemplo", "Supermercats",
+        ] {
             let name = MerchantDetector.extractedBusiness(in: "Kartenzahlung\n" + text + "/TEST")
             XCTAssertEqual(name.flatMap(MerchantDetector.businessType), "Supermarkt", text)
         }
@@ -256,7 +269,7 @@ extension MerchantDetectorTests {
             ("Kartenzahlung\nPIZZERIA.TEST/DE", "Restaurant"),
             ("Kartenzahlung\nHOFBÄCKEREI.MUSTER/DE", "Bäckerei"),
             ("Kartenzahlung\nCAFE.TEST/DE", "Café"), ("Kartenzahlung\nTEST.TANKSTELLE/DE", "Tankstelle"),
-            ("ALDI TALK", "Telefon & Internet"), ("Uber Eats", "Lieferdienst")
+            ("ALDI TALK", "Telefon & Internet"), ("Uber Eats", "Lieferdienst"),
         ] {
             let name = MerchantDetector.name(in: details) ?? MerchantDetector.extractedBusiness(in: details)
             XCTAssertEqual(name.flatMap(MerchantDetector.businessType), expected, details)
@@ -286,7 +299,7 @@ extension MerchantDetectorTests {
             ("Kartenzahlung\nGRANIER.MADRID/ES", "Granier"),
             ("Kartenzahlung\nBAECKEREI.MUSTER/DE", "Baeckerei Muster"),
             ("Kartenzahlung\nKONDITOREI.MUSTER/DE", "Konditorei Muster"),
-            ("Kartenzahlung\nBACKSTUBE.MUSTER/DE", "Backstube Muster")
+            ("Kartenzahlung\nBACKSTUBE.MUSTER/DE", "Backstube Muster"),
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, expectedName, details)
@@ -294,8 +307,10 @@ extension MerchantDetectorTests {
         }
         XCTAssertEqual(MerchantDetector.name(in: "Görtz Schuhe"), "Görtz")
         XCTAssertEqual(MerchantDetector.businessType(for: "Görtz"), "Mode")
-        for text in ["Überweisung\nMax Oehme", "Überweisung\nAnna Büsch", "Überweisung\nHans Bäcker",
-                     "Gebr. Heinemann", "Kartenzahlung\nGOING.TO.WORK/DE"] {
+        for text in [
+            "Überweisung\nMax Oehme", "Überweisung\nAnna Büsch", "Überweisung\nHans Bäcker",
+            "Gebr. Heinemann", "Kartenzahlung\nGOING.TO.WORK/DE",
+        ] {
             XCTAssertNil(MerchantDetector.name(in: text), text)
         }
         for label in ["Muster Backshop", "Boulangerie Test", "Panaderia Central", "Forn de Pa Test"] {
@@ -316,7 +331,7 @@ extension MerchantDetectorTests {
             ("Kartenzahlung\nMARIENAPOTHEKE/DE", "Marienapotheke"),
             ("Kartenzahlung\nSTADT-APOTH./RATINGEN/DE", "Stadt-Apoth"),
             ("Kartenzahlung\nAPOTHEKE.AM.MARKT/DE", "Apotheke Am Markt"),
-            ("Kartenzahlung\nFARMACIA.CENTRAL/ES", "Farmacia Central")
+            ("Kartenzahlung\nFARMACIA.CENTRAL/ES", "Farmacia Central"),
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, expectedName, details)
@@ -333,7 +348,7 @@ extension MerchantDetectorTests {
             "Basislastschrift\nWuertt. Gemeinde-Versicherung a.G. Rechtsschutz",
             "Basislastschrift\nWürttembergische Gemeinde-Versicherung a.G.",
             "Basislastschrift\nWGV-Versicherung AG",
-            "WGV Himmelblau"
+            "WGV Himmelblau",
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, "WGV", details)
@@ -354,7 +369,7 @@ extension MerchantDetectorTests {
             "Basislastschrift\nPayPal Europe S.a.r.l. et Cie S.C.A\n1042345678901 PP.1234.PP . Ihr Einkauf bei\nAPPLE DISTRIBUTION INTERNATIONAL",
             "Basislastschrift\nPayPal Europe S.a.r.l. et Cie S.C.A\n1042345678901 PP.1234.PP . APPLE, Ihr Einkauf bei APPLE",
             "Kartenzahlung\nAPL*ITUNES.COM/BILL",
-            "Kartenzahlung\nICLOUD.COM/IE"
+            "Kartenzahlung\nICLOUD.COM/IE",
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, "Apple", details)
@@ -375,7 +390,7 @@ extension MerchantDetectorTests {
             "Kartenzahlung onl\nPAYPAL *GOOGLE",
             "Basislastschrift\nPayPal Europe S.a.r.l. et Cie S.C.A\n1042345678901 PP.1234.PP . Ihr Einkauf bei\nGOOGLE PAYMENT IRELAND LIMITED",
             "Basislastschrift\nPayPal Europe S.a.r.l. et Cie S.C.A\n1042345678901 PP.1234.PP . GOOGLE, Ihr Einkauf bei GOOGLE",
-            "Basislastschrift\nGoogle Commerce Limited"
+            "Basislastschrift\nGoogle Commerce Limited",
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, "Google", details)
@@ -397,7 +412,7 @@ extension MerchantDetectorTests {
             ("Kartenzahlung\nSTADTMUSEUM.MUSTER/DE", "Stadtmuseum Muster"),
             ("Kartenzahlung\nKUNSTHALLE.MUSTER/DE", "Kunsthalle Muster"),
             ("Kartenzahlung\nMUSEU.MUSTER/ES", "Museu Muster"),
-            ("Kartenzahlung\nMUSEE.EXEMPLE/FR", "Musee Exemple")
+            ("Kartenzahlung\nMUSEE.EXEMPLE/FR", "Musee Exemple"),
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, expectedName, details)
@@ -418,7 +433,7 @@ extension MerchantDetectorTests {
             ("Kartenzahlung\nELBGOLD.HAMBURG/DE", "Elbgold"),
             ("Kartenzahlung\nKAFFEEROESTEREI.MUSTER/DE", "Kaffeeroesterei Muster"),
             ("Kartenzahlung\nMUSTER.ROESTEREI/DE", "Muster Roesterei"),
-            ("Kartenzahlung\nPRIVATROESTEREI.TEST/DE", "Privatroesterei Test")
+            ("Kartenzahlung\nPRIVATROESTEREI.TEST/DE", "Privatroesterei Test"),
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, expectedName, details)
@@ -447,13 +462,16 @@ extension MerchantDetectorTests {
             ("Gutschrift\nLandesamt für Besoldung und Versorgung NRW", "Landesamt für Besoldung und Versorgung"),
             ("Überweisung\nFinanzamt Mettmann", "Finanzamt Mettmann"),
             ("Zahlungseingang\nFamilienkasse Nordrhein-Westfalen", "Familienkasse"),
-            ("Basislastschrift\nHauptzollamt Düsseldorf", "Hauptzollamt Düsseldorf")
+            ("Basislastschrift\nHauptzollamt Düsseldorf", "Hauptzollamt Düsseldorf"),
         ] {
             let name = MerchantDetector.name(in: details)
             XCTAssertEqual(name, expectedName, details)
             XCTAssertEqual(name.flatMap(MerchantDetector.businessType), "Behörde", details)
         }
-        for details in ["Gutschrift\nMax Muster\nAgentur für Arbeit", "Agentur für Werbung", "Kartenzahlung\nSTADT.HOTEL/DE", "Kartenzahlung\nSTADT.CAFE/DE", "Überweisung\nMax Muster\nStadt Ratingen"] {
+        for details in [
+            "Gutschrift\nMax Muster\nAgentur für Arbeit", "Agentur für Werbung", "Kartenzahlung\nSTADT.HOTEL/DE",
+            "Kartenzahlung\nSTADT.CAFE/DE", "Überweisung\nMax Muster\nStadt Ratingen",
+        ] {
             XCTAssertNil(MerchantDetector.name(in: details), details)
         }
 
@@ -508,7 +526,7 @@ extension MerchantDetectorTests {
             ("Basislastschrift\nPayPal Europe\nZahlung an TICKETPAYEU", "TicketPAY"),
             ("CTS EVENTIM AG", "Eventim"), ("Ticket Master", "Ticketmaster"),
             ("RESERVIX GmbH", "Reservix"), ("TICKET.IO", "Ticket.io"),
-            ("KoelnTicket", "KölnTicket"), ("Eventbrite", "Eventbrite")
+            ("KoelnTicket", "KölnTicket"), ("Eventbrite", "Eventbrite"),
         ] {
             let detected = MerchantDetector.name(in: details)
             XCTAssertEqual(detected, name, details)
@@ -521,9 +539,11 @@ extension MerchantDetectorTests {
 
 extension MerchantDetectorTests {
     func testParkingAcrossStatementFormats() {
-        for text in ["Parkhaus Zentrum", "Cityparkhaus", "Kartenzahlung\nTiefgarage Mitte",
-                     "Parkgebühren", "Parkscheinautomat", "Easy Park GmbH", "EASY.PARK",
-                     "EasyPark", "Q-Park", "PayByPhone", "ParkDepot", "Contipark", "Parkster", "APCOA"] {
+        for text in [
+            "Parkhaus Zentrum", "Cityparkhaus", "Kartenzahlung\nTiefgarage Mitte",
+            "Parkgebühren", "Parkscheinautomat", "Easy Park GmbH", "EASY.PARK",
+            "EasyPark", "Q-Park", "PayByPhone", "ParkDepot", "Contipark", "Parkster", "APCOA",
+        ] {
             let booking = DKBBooking(date: "2026-01-01", details: text, cents: -100)
             let item = TransactionCategorizer.evaluate(bookings: [booking], profile: .init()).first
             XCTAssertEqual(item?.businessType, "Parken", text)
@@ -544,7 +564,7 @@ extension MerchantDetectorTests {
             ("Basislastschrift\nBistro.Muster", "Restaurant"),
             ("Supermarkt Beispiel · Einkauf", "Supermarkt"),
             ("Überweisung\nTiefgarage Zentrum\nRechnung", "Parken"),
-            ("Café.Muster", "Café")
+            ("Café.Muster", "Café"),
         ] {
             let booking = DKBBooking(date: "2026-01-01", details: text, cents: -100)
             let item = TransactionCategorizer.evaluate(bookings: [booking], profile: .init()).first
@@ -559,16 +579,20 @@ extension MerchantDetectorTests {
 
 extension MerchantDetectorTests {
     func testElectronicsMerchantsAndBudgetSuggestions() {
-        for name in ["Coolblue", "PAYPAL *COOL.BLUE", "CoolblueDE", "Cyber Port", "Galaxus",
-                     "Notebooks Billiger", "Caseking", "Muster Elektronikmarkt", "Expert Klein", "Mind Factory"] {
+        for name in [
+            "Coolblue", "PAYPAL *COOL.BLUE", "CoolblueDE", "Cyber Port", "Galaxus",
+            "Notebooks Billiger", "Caseking", "Muster Elektronikmarkt", "Expert Klein", "Mind Factory",
+        ] {
             let booking = DKBBooking(date: "2026-03-04", details: name, cents: -800)
             let items = TransactionCategorizer.evaluate(bookings: [booking], profile: .init())
             let item = items[0]
             XCTAssertEqual(item.businessType, "Elektronik", name)
             XCTAssertEqual(TransactionRowFormatting.subtitle(for: item), "04.03.26 • Elektronik", name)
-            let suggestions = TransactionCategorizer.suggestions(for: item, in: items, categories: [
-                CategoryResponse(id: 5, name: "Hardware", type: .expense, rank: 1)
-            ], sharedBudgetItems: [])
+            let suggestions = TransactionCategorizer.suggestions(
+                for: item, in: items,
+                categories: [
+                    CategoryResponse(id: 5, name: "Hardware", type: .expense, rank: 1)
+                ], sharedBudgetItems: [])
             XCTAssertEqual(suggestions.first?.assignment, .category(id: 5, name: "Hardware"), name)
         }
         XCTAssertEqual(MerchantDetector.name(in: "Cool Blue"), "Coolblue")
@@ -585,7 +609,7 @@ extension MerchantDetectorTests {
             ("OFFICE-DISCOUNT", "office discount", "Schreibwaren"),
             ("SCHLEY'S BLUMENPARADIES", "Schley’s Blumenparadies", "Garten & Blumen"),
             ("SCHLEYS BLUMENPARADIES", "Schley’s Blumenparadies", "Garten & Blumen"),
-            ("Blumen.Risse", "Blumen Risse", "Garten & Blumen")
+            ("Blumen.Risse", "Blumen Risse", "Garten & Blumen"),
         ] {
             let booking = DKBBooking(date: "2025-01-01", details: "Kartenzahlung\n" + text + "/TEST", cents: -100)
             let detected = MerchantDetector.displayName(for: booking)
@@ -608,7 +632,7 @@ extension MerchantDetectorTests {
             ("STAR..Düsseldorf", "star Tankstelle"), ("STAR.DUESSELDORF", "star Tankstelle"),
             ("STAR DUSSELDORF 123", "star Tankstelle"), ("STAR..Mönchengladbach", "star Tankstelle"),
             ("JET 1234", "JET"), ("HEM.KREFELD", "HEM Tankstelle"), ("BFT.Station", "BFT Tankstelle"),
-            ("AVIA.TS", "AVIA"), ("Q1.Köln", "Q1 Energie"), ("SPRINT.TANKSTELLE", "Sprint Tankstelle")
+            ("AVIA.TS", "AVIA"), ("Q1.Köln", "Q1 Energie"), ("SPRINT.TANKSTELLE", "Sprint Tankstelle"),
         ] {
             for details in [text, "Kartenzahlung\n" + text + "/TEST"] {
                 let booking = DKBBooking(date: "2025-01-01", details: details, cents: -100)
@@ -619,7 +643,8 @@ extension MerchantDetectorTests {
         }
         for text in ["Starbucks Düsseldorf", "STAR HOTEL", "Star Cinema", "Jet Set", "Blue Star Düsseldorf", "Q1 Bericht"] {
             let booking = DKBBooking(date: "2025-01-01", details: text, cents: -100)
-            XCTAssertNotEqual(MerchantDetector.businessType(for: booking, merchantName: MerchantDetector.displayName(for: booking)), "Tankstelle", text)
+            XCTAssertNotEqual(
+                MerchantDetector.businessType(for: booking, merchantName: MerchantDetector.displayName(for: booking)), "Tankstelle", text)
         }
     }
 }
@@ -642,7 +667,7 @@ extension MerchantDetectorTests {
             ("BAZZAR.CAFFE", "Bazzar Caffè"), ("COFFEEPIRATES", "Coffee Pirates"),
             ("COFFEE.BAY", "Coffee Bay"), ("TENTEN COFFEE", "TenTen Coffee"),
             ("CHICCO DI CAFFE", "Chicco di Caffè"), ("PERFETTO CAFFE", "Perfetto Caffè"),
-            ("PERFETTO.MUELHEIM", "Perfetto Caffè"), ("DRITAN ALSELA", "Dritan Alsela")
+            ("PERFETTO.MUELHEIM", "Perfetto Caffè"), ("DRITAN ALSELA", "Dritan Alsela"),
         ] {
             let booking = DKBBooking(date: "2025-01-01", details: "Kartenzahlung\n" + text + "/TEST", cents: -100)
             let merchant = MerchantDetector.displayName(for: booking)

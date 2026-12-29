@@ -50,7 +50,8 @@ enum CategoryAssignment: Codable, Equatable, Hashable, Sendable {
         guard case let .budgetItem(id, _, fallbackCategoryId, fallbackCategoryName) = self else {
             return nil
         }
-        let liveCategoryId = budgetItems.first(where: { $0.stableCategorizationId == id })?.categoryId
+        let liveCategoryId =
+            budgetItems.first(where: { $0.stableCategorizationId == id })?.categoryId
             ?? budgetItems.first(where: { $0.id == id })?.categoryId
             ?? fallbackCategoryId
         if let liveCategoryId, let liveName = categories.first(where: { $0.id == liveCategoryId })?.name {
@@ -107,7 +108,7 @@ struct CategorizationResolution: Equatable, Sendable {
 
 struct MerchantCorrection: Codable, Equatable, Sendable {
     #if DEBUG
-    var training: MerchantExample? = nil
+    var training: MerchantExample?
     #endif
     let name: String
     let type: String?
@@ -200,8 +201,8 @@ struct CategorizedBooking: Identifiable, Equatable, Sendable {
     let extractedBusiness: String?
     let businessType: String?
     let resolution: CategorizationResolution?
-    var personHint: String? = nil
-    var recognitionSuggestion: MerchantCorrection? = nil
+    var personHint: String?
+    var recognitionSuggestion: MerchantCorrection?
 
     var id: String { key }
 
@@ -223,11 +224,11 @@ struct CategorySuggestion: Identifiable, Equatable, Sendable {
 
 enum TransactionCategorizer {
     static let reviewRecommendedMerchants: Set<String> = [
-        "amazon", "ebay", "kleinanzeigen", "bargeldabhebung am geldautomaten"
+        "amazon", "ebay", "kleinanzeigen", "bargeldabhebung am geldautomaten",
     ]
 
     static let reviewRecommendedTypes: Set<String> = [
-        "onlinehandel", "bargeld"
+        "onlinehandel", "bargeld",
     ]
 
     static func deduplicatedSharedBudgetItems(from items: [BudgetItemResponse]) -> [BudgetItemResponse] {
@@ -271,7 +272,7 @@ enum TransactionCategorizer {
                 return .singleBooking
             }
             if MerchantDetector.businessType(for: merchant) == "Behörde",
-               let businessType, businessType != "Behörde"
+                let businessType, businessType != "Behörde"
             {
                 return .businessType
             }
@@ -339,9 +340,10 @@ enum TransactionCategorizer {
                 businessType: type,
                 resolution: resolution,
                 personHint: person,
-                recognitionSuggestion: correction == nil && person == nil ? learning.suggest(
-                    booking, detected: detected, extracted: extracted, type: type
-                ) : nil
+                recognitionSuggestion: correction == nil && person == nil
+                    ? learning.suggest(
+                        booking, detected: detected, extracted: extracted, type: type
+                    ) : nil
             )
         }
     }
@@ -358,12 +360,14 @@ enum TransactionCategorizer {
         func allowed(_ assignment: CategoryAssignment, includeRefunds: Bool = false) -> Bool {
             guard let categories, !assignment.isIgnored else { return true }
             if includeRefunds, booking.cents > 0,
-               assignment.matches(.expense, categories: categories, budgets: budgets) {
+                assignment.matches(.expense, categories: categories, budgets: budgets)
+            {
                 return true
             }
-            return booking.cents != 0 && assignment.matches(
-                booking.cents < 0 ? .expense : .income, categories: categories, budgets: budgets
-            )
+            return booking.cents != 0
+                && assignment.matches(
+                    booking.cents < 0 ? .expense : .income, categories: categories, budgets: budgets
+                )
         }
         if let override = profile.bookingOverrides[key] {
             return CategorizationResolution(assignment: override, source: .manual)
@@ -384,7 +388,8 @@ enum TransactionCategorizer {
             return CategorizationResolution(assignment: assignment, source: .merchant)
         }
         if let businessType, let assignment = profile.businessTypeRules[normalizedKey(businessType)],
-           allowed(assignment, includeRefunds: true) {
+            allowed(assignment, includeRefunds: true)
+        {
             return CategorizationResolution(assignment: assignment, source: .businessType)
         }
         return nil
@@ -400,6 +405,15 @@ enum TransactionCategorizer {
             profile.bookingOverrides[item.key] = assignment
             return
         }
+        storeRule(assignment, scope: scope, key: key, item: item, profile: &profile)
+        profile.bookingOverrides.removeValue(forKey: item.key)
+        if resolved(item, profile)?.assignment != assignment { profile.bookingOverrides[item.key] = assignment }
+    }
+
+    private static func storeRule(
+        _ assignment: CategoryAssignment, scope: CategorizationScope, key: String,
+        item: CategorizedBooking, profile: inout CategorizationProfile
+    ) {
         switch scope {
         case .singleBooking: return
         case .counterparty:
@@ -420,14 +434,15 @@ enum TransactionCategorizer {
             profile.businessTypeRules[key] = assignment
             profile.businessTypeLabels[key] = item.businessType
         }
-        profile.bookingOverrides.removeValue(forKey: item.key)
-        if resolved(item, profile)?.assignment != assignment { profile.bookingOverrides[item.key] = assignment }
     }
 
-    static func resolved(_ item: CategorizedBooking, _ profile: CategorizationProfile,
-                         categories: [Int64: CategoryResponse]? = nil, budgets: [BudgetItemResponse] = []) -> CategorizationResolution? {
-        resolve(key: item.key, merchant: item.displayMerchant, booking: item.booking, businessType: item.businessType,
-                profile: profile, categories: categories, budgets: budgets)
+    static func resolved(
+        _ item: CategorizedBooking, _ profile: CategorizationProfile,
+        categories: [Int64: CategoryResponse]? = nil, budgets: [BudgetItemResponse] = []
+    ) -> CategorizationResolution? {
+        resolve(
+            key: item.key, merchant: item.displayMerchant, booking: item.booking, businessType: item.businessType,
+            profile: profile, categories: categories, budgets: budgets)
     }
 
     private static func ruleKey(_ scope: CategorizationScope, _ item: CategorizedBooking) -> String? {
@@ -551,14 +566,20 @@ enum TransactionCategorizer {
         "tierbedarf": ["tiere", "haustier", "futter", "hund", "katze"],
         "post & paket": ["post", "porto", "versand", "haushalt"],
         "finanzdienstleistung": ["bank", "finanzen", "kredit", "sparen"],
-        "kita & betreuung": ["kita", "kitagebühren", "kitagebuehren", "kindergarten", "betreuung", "kinderbetreuung", "ogs", "hort", "kinder", "familie"],
+        "kita & betreuung": [
+            "kita", "kitagebühren", "kitagebuehren", "kindergarten", "betreuung", "kinderbetreuung", "ogs", "hort", "kinder", "familie",
+        ],
         "steuern": ["steuer", "steuern", "grundsteuer", "kfz", "abgaben", "wohnen", "nebenkosten"],
-        "behörde": ["steuer", "steuern", "grundsteuer", "kita", "kindergarten", "müll", "muell", "abgaben", "gebühren", "gebuehren", "stadt", "wohnen", "nebenkosten", "kinder", "kindergeld"]
+        "behörde": [
+            "steuer", "steuern", "grundsteuer", "kita", "kindergarten", "müll", "muell", "abgaben", "gebühren", "gebuehren", "stadt",
+            "wohnen", "nebenkosten", "kinder", "kindergeld",
+        ],
     ]
 
     private static func normalizedSearchText(_ text: String) -> String {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive],
-                     locale: Locale(identifier: "de_DE"))
+        text.folding(
+            options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive],
+            locale: Locale(identifier: "de_DE"))
     }
 
     private static func searchWords(_ text: String) -> [String] {
@@ -607,7 +628,8 @@ enum TransactionCategorizer {
             let target = normalizedKey(merchant)
             let counts = prior.merchants[target] ?? [:]
             for (assignment, count) in counts {
-                let reason = count == 1
+                let reason =
+                    count == 1
                     ? "Wie 1 andere „\(merchant)“-Buchung"
                     : "Wie \(count) andere „\(merchant)“-Buchungen"
                 record(assignment, score: 120 + min(count * 10, 40), reason: reason)
@@ -618,7 +640,8 @@ enum TransactionCategorizer {
             let target = normalizedKey(type)
             let counts = prior.types[target] ?? [:]
             for (assignment, count) in counts {
-                let reason = count == 1
+                let reason =
+                    count == 1
                     ? "Wie 1 andere \(type)-Buchung"
                     : "Wie \(count) andere \(type)-Buchungen"
                 record(assignment, score: 95 + min(count * 8, 32), reason: reason)
@@ -628,9 +651,10 @@ enum TransactionCategorizer {
         // 2. Direct merchant-name or booking-text match against budget items and categories.
         let merchantWords = Set(item.displayMerchant.map(searchWords) ?? []).filter { $0.count >= 3 }
         let detailWords = Set(searchWords(item.booking.details)).filter { $0.count >= 4 }
-        let categoryById = Dictionary(uniqueKeysWithValues: categories.compactMap { cat in
-            cat.id.map { ($0, cat) }
-        })
+        let categoryById = Dictionary(
+            uniqueKeysWithValues: categories.compactMap { cat in
+                cat.id.map { ($0, cat) }
+            })
 
         for budgetItem in deduplicatedItems where budgetItem.type == preferredType {
             guard let stableId = budgetItem.stableCategorizationId else { continue }
@@ -652,7 +676,7 @@ enum TransactionCategorizer {
         func addSemanticMatches() {
             // 3. Semantic match from detected business type to budget items and categories.
             if let type = item.businessType,
-               let keywords = suggestionKeywords(for: item, type: type)
+                let keywords = suggestionKeywords(for: item, type: type)
             {
                 let normalizedKeywords = keywords.map(normalizedSearchText)
                 for budgetItem in deduplicatedItems where budgetItem.type == preferredType {
@@ -684,7 +708,8 @@ enum TransactionCategorizer {
         }
         addSemanticMatches()
 
-        return scores
+        return
+            scores
             .filter { $0.key.matches(preferredType, categories: categoryById, budgets: deduplicatedItems) }
             .sorted { lhs, rhs in
                 if lhs.value.score != rhs.value.score {
@@ -735,19 +760,23 @@ private struct MerchantLearning {
         }
         let candidate = learned ?? detected ?? MerchantDetector.identityIndex.match(party)
         if candidate == nil, extracted == nil,
-           let hint = MerchantDetector.providerSuggestion(booking.details) {
+            let hint = MerchantDetector.providerSuggestion(booking.details)
+        {
             return MerchantCorrection(name: hint.name, type: hint.type ?? type)
         }
         let name = candidate ?? extracted ?? party
         let confirmed = types[MerchantIndex.clean(name)] ?? []
-        let hints = Set(Self.words(name).compactMap { word -> String? in
-            guard let votes = evidence[word], votes.count == 1, let vote = votes.first,
-                  vote.value.count >= 2 else { return nil }
-            return vote.key
-        })
+        let hints = Set(
+            Self.words(name).compactMap { word -> String? in
+                guard let votes = evidence[word], votes.count == 1, let vote = votes.first,
+                    vote.value.count >= 2
+                else { return nil }
+                return vote.key
+            })
         let changed = candidate != nil && candidate != (detected ?? extracted)
         let inferred = confirmed.count == 1 ? confirmed.first : nil
-        let proposed = inferred ?? (changed ? MerchantDetector.businessType(for: name) : type)
+        let proposed =
+            inferred ?? (changed ? MerchantDetector.businessType(for: name) : type)
             ?? (hints.count == 1 ? hints.first : nil)
         guard changed || (proposed != nil && proposed != type) else { return nil }
         return MerchantCorrection(name: name, type: proposed)
@@ -786,14 +815,18 @@ struct MerchantReviewQueue {
         for (key, rows) in byKey where !key.isEmpty {
             let edit = profile.corrections?[key]
             if edit != nil { confirmedNames += rows.count }
-            if edit?.type != nil { confirmedTypes += rows.count; continue }
+            if edit?.type != nil {
+                confirmedTypes += rows.count
+                continue
+            }
             // Merge only consistent identities. Processor-specific IDs stay separate.
             let names = Set(rows.map { $0.recognitionSuggestion?.name ?? $0.displayMerchant ?? "" })
             let types = Set(rows.map { $0.recognitionSuggestion?.type ?? $0.businessType ?? "" })
             let name = names.first ?? ""
             let stem = key.split(separator: " ").filter { !$0.allSatisfy(\.isNumber) }.joined(separator: " ")
             let shared = rows.allSatisfy { $0.detectedMerchant != nil } ? name.lowercased() : stem
-            let merge = UUID(uuidString: key) == nil && !key.contains("\n") && !key.contains("·")
+            let merge =
+                UUID(uuidString: key) == nil && !key.contains("\n") && !key.contains("·")
                 && shared.count >= 4 && names.count == 1 && types.count == 1 && edit == nil
             let bucket = merge ? "group|\(shared)|\(types.first ?? "")|\(name.lowercased())" : "key|\(key)"
             buckets[bucket, default: []] += rows
@@ -803,9 +836,11 @@ struct MerchantReviewQueue {
             let names = Set(rows.map { $0.recognitionSuggestion?.name ?? $0.displayMerchant ?? "" })
             let types = Set(rows.map { $0.recognitionSuggestion?.type ?? $0.businessType ?? "" })
             let type = types.count == 1 ? types.first : nil
-            groups.append(Group(id: id, rows: rows, name: names.count == 1 ? names.first ?? "" : "",
-                                type: type == "" ? nil : type,
-                                uncertain: rows.contains { $0.recognitionSuggestion != nil || $0.detectedMerchant == nil || $0.businessType == nil }))
+            groups.append(
+                Group(
+                    id: id, rows: rows, name: names.count == 1 ? names.first ?? "" : "",
+                    type: type == "" ? nil : type,
+                    uncertain: rows.contains { $0.recognitionSuggestion != nil || $0.detectedMerchant == nil || $0.businessType == nil }))
         }
         groups.sort { $0.priority == $1.priority ? $0.id < $1.id : $0.priority > $1.priority }
     }
@@ -835,8 +870,10 @@ struct MerchantExample: Codable, Equatable, Hashable, Sendable {
     // Keep only words from the counterparty field. Free text can still contain names.
     static func scrub(_ value: String?) -> String? {
         guard let value, !value.contains("@"), !value.contains("://"),
-              value.range(of: #"[A-Za-z]{2}[\s-]*\d{2}(?:[\s-]*[A-Za-z0-9]){10,}"#,
-                          options: .regularExpression) == nil else { return nil }
+            value.range(
+                of: #"[A-Za-z]{2}[\s-]*\d{2}(?:[\s-]*[A-Za-z0-9]){10,}"#,
+                options: .regularExpression) == nil
+        else { return nil }
         let words = value.split(whereSeparator: { !$0.isLetter }).prefix(8).joined(separator: " ")
         return words.isEmpty ? nil : String(words.prefix(80))
     }
@@ -861,13 +898,15 @@ extension CategorizationProfile {
         for (key, edit) in edits {
             var result = edit
             if let item = rows[key]?.first, item.personHint == nil,
-               let descriptor = MerchantExample.scrub(MerchantDetector.counterparty(item.booking.details)),
-               let name = MerchantExample.scrub(edit.name) {
+                let descriptor = MerchantExample.scrub(MerchantDetector.counterparty(item.booking.details)),
+                let name = MerchantExample.scrub(edit.name)
+            {
                 let party = MerchantDetector.counterparty(item.booking.details)
                 let existing = updated[key]?.training
                 let prediction = item.recognitionSuggestion?.name ?? item.displayMerchant
                 let industry = item.recognitionSuggestion?.type ?? item.businessType
-                let match = learning.personal.scoredMatch(party)
+                let match =
+                    learning.personal.scoredMatch(party)
                     ?? (item.detectedMerchant == nil ? MerchantDetector.identityIndex.scoredMatch(party) : nil)
                 let originalName = existing == nil ? MerchantExample.scrub(prediction) : existing?.predictedMerchant
                 let originalType = existing == nil ? MerchantExample.scrub(industry) : existing?.predictedType
@@ -879,7 +918,8 @@ extension CategorizationProfile {
                     merchantDecision: MerchantExample.decision(originalName, name),
                     typeDecision: MerchantExample.decision(originalType, type),
                     modelVersion: existing?.modelVersion ?? "swift-tfidf-1+rules-1",
-                    merchantSimilarity: existing == nil ? (match?.name == prediction ? match?.similarity : nil)
+                    merchantSimilarity: existing == nil
+                        ? (match?.name == prediction ? match?.similarity : nil)
                         : existing?.merchantSimilarity
                 )
             }
@@ -908,7 +948,8 @@ extension DKBBooking {
             let matches = accounts.filter { $0.normalizedIBAN == compact }
             if !matches.isEmpty {
                 guard matches.count == 1, let id = matches.first?.ownerId,
-                      let person = people.first(where: { $0.id == id }) else { return nil }
+                    let person = people.first(where: { $0.id == id })
+                else { return nil }
                 return "Fairshare · " + person.name + " (IBAN)"
             }
         }

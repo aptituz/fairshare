@@ -625,34 +625,7 @@ final class BudgetStore {
 
         switch destination {
         case let .bankAccount(id):
-            guard let existing = bankAccounts.first(where: { $0.id == id }) else { return nil }
-            guard existing.normalizedIBAN == nil else { throw DKBStatement.Failure.account }
-            // Refresh before attaching so a cached empty IBAN cannot overwrite another device's link.
-            let latest = try await performRequest { try await api.fetchBankAccounts() }
-            bankAccounts = latest
-            if let match = latest.first(where: { $0.normalizedIBAN == normalized }) { return match }
-            guard let existing = latest.first(where: { $0.id == id }), existing.normalizedIBAN == nil else {
-                throw DKBStatement.Failure.account
-            }
-            let updated = try await performRequest {
-                try await api.updateBankAccount(
-                    id: id,
-                    UpdateBankAccountRequest(
-                        name: existing.name,
-                        ownerId: existing.ownerId,
-                        startDate: existing.startDate ?? startDate,
-                        endDate: existing.endDate,
-                        iban: normalized
-                    )
-                )
-            }
-            if let index = bankAccounts.firstIndex(where: { $0.id == id }) {
-                bankAccounts[index] = updated
-            } else {
-                bankAccounts.append(updated)
-            }
-            return updated
-
+            return try await attachIBAN(normalized, to: id, startDate: startDate)
         case .shared, .person:
             let ownerId: Int64?
             if case let .person(id) = destination {
@@ -692,6 +665,36 @@ final class BudgetStore {
                 throw apiError
             }
         }
+    }
+
+    private func attachIBAN(_ normalized: String, to id: Int64, startDate: String) async throws -> BankAccountResponse? {
+        guard let existing = bankAccounts.first(where: { $0.id == id }) else { return nil }
+        guard existing.normalizedIBAN == nil else { throw DKBStatement.Failure.account }
+        // Refresh before attaching so a cached empty IBAN cannot overwrite another device's link.
+        let latest = try await performRequest { try await api.fetchBankAccounts() }
+        bankAccounts = latest
+        if let match = latest.first(where: { $0.normalizedIBAN == normalized }) { return match }
+        guard let existing = latest.first(where: { $0.id == id }), existing.normalizedIBAN == nil else {
+            throw DKBStatement.Failure.account
+        }
+        let updated = try await performRequest {
+            try await api.updateBankAccount(
+                id: id,
+                UpdateBankAccountRequest(
+                    name: existing.name,
+                    ownerId: existing.ownerId,
+                    startDate: existing.startDate ?? startDate,
+                    endDate: existing.endDate,
+                    iban: normalized
+                )
+            )
+        }
+        if let index = bankAccounts.firstIndex(where: { $0.id == id }) {
+            bankAccounts[index] = updated
+        } else {
+            bankAccounts.append(updated)
+        }
+        return updated
     }
 
     // MARK: - Classification Rule Background Sync

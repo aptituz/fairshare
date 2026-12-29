@@ -13,7 +13,7 @@ final class TransactionCategorizerTests: XCTestCase {
         let bookings = [
             DKBBooking(date: "2026-10-01", details: "Kartenzahlung\nREWE.123/DE", cents: -4250),
             DKBBooking(date: "2026-10-02", details: "Kartenzahlung\nEDEKA.456/DE", cents: -1890),
-            DKBBooking(date: "2026-10-03", details: "Kartenzahlung\nREWE.999/DE", cents: -2500)
+            DKBBooking(date: "2026-10-03", details: "Kartenzahlung\nREWE.999/DE", cents: -2500),
         ]
 
         var profile = CategorizationProfile()
@@ -84,7 +84,7 @@ final class TransactionCategorizerTests: XCTestCase {
             DKBBooking(date: "2026-10-01", details: "Kartenzahlung\nREWE.1/DE", cents: -1000),
             DKBBooking(date: "2026-10-02", details: "Kartenzahlung\nREWE.2/DE", cents: -2000),
             DKBBooking(date: "2026-10-03", details: "Kartenzahlung\nEDEKA.1/DE", cents: -3000),
-            DKBBooking(date: "2026-10-04", details: "Kartenzahlung\nLIDL.1/DE", cents: -4000)
+            DKBBooking(date: "2026-10-04", details: "Kartenzahlung\nLIDL.1/DE", cents: -4000),
         ]
 
         var profile = CategorizationProfile()
@@ -205,7 +205,7 @@ final class TransactionCategorizerTests: XCTestCase {
         let bookings = [
             DKBBooking(date: "2026-10-01", details: "Kartenzahlung\nAMZN MKTP DE*1", cents: -1500),
             DKBBooking(date: "2026-10-02", details: "Kartenzahlung\nAMZN MKTP DE*2", cents: -2500),
-            DKBBooking(date: "2026-10-03", details: "Kartenzahlung\nREWE.123/DE", cents: -3000)
+            DKBBooking(date: "2026-10-03", details: "Kartenzahlung\nREWE.123/DE", cents: -3000),
         ]
 
         var profile = CategorizationProfile()
@@ -230,7 +230,7 @@ final class TransactionCategorizerTests: XCTestCase {
         let categories = [
             CategoryResponse(id: 1, name: "Lebenshaltung", type: .expense, rank: 1),
             CategoryResponse(id: 2, name: "Freizeit", type: .expense, rank: 2),
-            CategoryResponse(id: 3, name: "Versicherungen", type: .expense, rank: 3)
+            CategoryResponse(id: 3, name: "Versicherungen", type: .expense, rank: 3),
         ]
         let budgetItems = [
             BudgetItemResponse(
@@ -268,14 +268,14 @@ final class TransactionCategorizerTests: XCTestCase {
                 startDate: "2026-01-01",
                 rootBudgetItemId: 12,
                 categoryId: 3
-            )
+            ),
         ]
 
         let bookings = [
             DKBBooking(date: "2026-10-01", details: "Kartenzahlung\n60.SECONDS.TO.NAPOLI/DE", cents: -4500),
             DKBBooking(date: "2026-10-02", details: "Basislastschrift\nWuertt. Gemeinde-Versicherung a.G. Rechtsschutz", cents: -10023),
             DKBBooking(date: "2026-10-03", details: "Kartenzahlung\nBAECKEREI.BUESCH/DE", cents: -650),
-            DKBBooking(date: "2026-10-04", details: "Kartenzahlung\nREWE.123/DE", cents: -5200)
+            DKBBooking(date: "2026-10-04", details: "Kartenzahlung\nREWE.123/DE", cents: -5200),
         ]
 
         var profile = CategorizationProfile()
@@ -353,10 +353,12 @@ extension TransactionCategorizerTests {
     }
 
     func testSharedCashFlowNetsRefundsAndExcludesReservesAndPersonalSpending() {
-        let category = ExpenseCategoryGroupResponse(categoryId: 1, categoryName: "Test", rank: 0, total: 130,
-            hasOneTimeOrDue: true, oneTimeDelta: 0, items: [
+        let category = ExpenseCategoryGroupResponse(
+            categoryId: 1, categoryName: "Test", rank: 0, total: 130,
+            hasOneTimeOrDue: true, oneTimeDelta: 0,
+            items: [
                 .init(budgetItemId: 1, name: "Reserve", monthlyAmount: 10, frequency: .yearly, isDue: false),
-                .init(budgetItemId: 1, name: "Due", monthlyAmount: 120, frequency: .yearly, isDue: true)
+                .init(budgetItemId: 1, name: "Due", monthlyAmount: 120, frequency: .yearly, isDue: true),
             ])
         let groups = [nil, Int64(1)].map {
             ExpensePersonGroupResponse(personId: $0, personName: "Test", total: 130, categories: [category])
@@ -367,8 +369,9 @@ extension TransactionCategorizerTests {
         var profile = CategorizationProfile()
         let keys = TransactionCategorizer.bookingKeys(for: rows)
         profile.bookingOverrides = [keys[0]: groceries, keys[1]: groceries, keys[3]: .ignored]
-        let result = SpendingComparison(groups: groups, items: TransactionCategorizer.evaluate(bookings: rows, profile: profile),
-                                        categories: [], budgets: [])
+        let result = SpendingComparison(
+            groups: groups, items: TransactionCategorizer.evaluate(bookings: rows, profile: profile),
+            categories: [], budgets: [])
         XCTAssertEqual(result.rows[1]?.planned, 120)
         XCTAssertEqual(result.rows[1]?.actual, 4)
         XCTAssertEqual(result.openDebits, 2)
@@ -380,7 +383,7 @@ extension TransactionCategorizerTests {
     func testSuggestionDirectionFiltersHistoryBeforeRanking() {
         let categories = [
             CategoryResponse(id: 1, name: "Lebensmittel", type: .expense, rank: 1),
-            CategoryResponse(id: 2, name: "Einkommen", type: .income, rank: 2)
+            CategoryResponse(id: 2, name: "Einkommen", type: .income, rank: 2),
         ]
         let income = CategoryAssignment.category(id: 2, name: "Einkommen")
         let bookings = [-120, 120, -150, 150].map {
@@ -456,8 +459,10 @@ extension TransactionCategorizerTests {
 extension TransactionCategorizerTests {
     func testExactAmountRulePrecedenceAndPersistence() throws {
         let rows = [-999, -999, -998, 999, -999, -999].enumerated().map { index, amount in
-            DKBBooking(date: "2026-01-0\(index + 1)", details: "Kartenzahlung\n" + (index == 4 ? "EDEKA" : "REWE"),
-                       cents: Int64(amount)).identified()
+            DKBBooking(
+                date: "2026-01-0\(index + 1)", details: "Kartenzahlung\n" + (index == 4 ? "EDEKA" : "REWE"),
+                cents: Int64(amount)
+            ).identified()
         }
         var profile = CategorizationProfile()
         let initial = TransactionCategorizer.evaluate(bookings: rows, profile: profile)
@@ -498,10 +503,12 @@ extension TransactionCategorizerTests {
             let items = TransactionCategorizer.evaluate(bookings: [row], profile: CategorizationProfile())
             XCTAssertEqual(items.first?.displayMerchant, "Münchener Verein")
             XCTAssertEqual(items.first?.businessType, "Versicherung")
-            let suggestions = TransactionCategorizer.suggestions(for: items[0], in: items, categories: [
-                .init(id: 1, name: "Versicherungen", type: .expense, rank: 1),
-                .init(id: 2, name: "Reisekrankenversicherung", type: .expense, rank: 2)
-            ], sharedBudgetItems: [])
+            let suggestions = TransactionCategorizer.suggestions(
+                for: items[0], in: items,
+                categories: [
+                    .init(id: 1, name: "Versicherungen", type: .expense, rank: 1),
+                    .init(id: 2, name: "Reisekrankenversicherung", type: .expense, rank: 2),
+                ], sharedBudgetItems: [])
             XCTAssertEqual(suggestions.first?.assignment, .category(id: 2, name: "Reisekrankenversicherung"))
         }
         let unknown = DKBBooking(date: "2025-01-03", details: "Basislastschrift\nMuster ReisekrankenVers.", cents: -1500)
@@ -514,7 +521,9 @@ extension TransactionCategorizerTests {
 extension TransactionCategorizerTests {
     func testAccountRulesWorkWithoutMerchantAndRespectOverrides() throws {
         let rows = ["DE09000000000000000001", "DE09000000000000000001", "DE79000000000000000002", nil].enumerated().map {
-            DKBBooking(date: "2025-02-01", details: "Test \($0.offset)", cents: -100, counterpartyIBAN: $0.element, creditorID: "DE00ZZZ00000000001")
+            DKBBooking(
+                date: "2025-02-01", details: "Test \($0.offset)", cents: -100, counterpartyIBAN: $0.element,
+                creditorID: "DE00ZZZ00000000001")
         }
         var profile = CategorizationProfile()
         let items = TransactionCategorizer.evaluate(bookings: rows, profile: profile)
@@ -583,14 +592,16 @@ extension TransactionCategorizerTests {
     }
 
     func testLocalCardNamesRespectLocationAndSuggestBudgets() {
-        let categories = [CategoryResponse(id: 1, name: "Lebensmittel", type: .expense, rank: 1),
-                          CategoryResponse(id: 2, name: "Weggehen", type: .expense, rank: 2)]
+        let categories = [
+            CategoryResponse(id: 1, name: "Lebensmittel", type: .expense, rank: 1),
+            CategoryResponse(id: 2, name: "Weggehen", type: .expense, rank: 2),
+        ]
         for (text, name, type, budget) in [
             ("Bürgerhaus/Ratingen", "Bürgerhaus Ratingen", "Restaurant", "Weggehen"),
             ("Buergerhaus Ratingen/Ratingen", "Bürgerhaus Ratingen", "Restaurant", "Weggehen"),
             ("Benninghofen/Ratingen", "Bauerngarten Benninghoven", "Hofladen", "Lebensmittel"),
             ("BENNINGHOVEN/Ratingen", "Bauerngarten Benninghoven", "Hofladen", "Lebensmittel"),
-            ("Dola Pinet/Düsseldorf", "Dola Pinet", "Restaurant", "Weggehen")
+            ("Dola Pinet/Düsseldorf", "Dola Pinet", "Restaurant", "Weggehen"),
         ] {
             let booking = DKBBooking(date: "2025-01-01", details: "Kartenzahlung\n" + text, cents: -100)
             let items = TransactionCategorizer.evaluate(bookings: [booking], profile: CategorizationProfile())
@@ -617,7 +628,7 @@ extension TransactionCategorizerTests {
             ("Zettle..Lolle...Bolle", "Lolle & Bolle", "Kinderbedarf"),
             ("Lolle und Bolle", "Lolle & Bolle", "Kinderbedarf"),
             ("Mollie * Klebekerlchen", "Klebekerlchen", "Kinderbedarf"),
-            ("Kinder.Klassiker", "Kinder-Klassiker", "Spielwaren")
+            ("Kinder.Klassiker", "Kinder-Klassiker", "Spielwaren"),
         ] {
             let booking = DKBBooking(date: "2025-01-01", details: text, cents: -100)
             let items = TransactionCategorizer.evaluate(bookings: [booking], profile: CategorizationProfile())
@@ -640,8 +651,10 @@ extension TransactionCategorizerTests {
     func testProviderHintsRequireConfirmation() {
         var profile = CategorizationProfile()
         profile.merchantRules["tripper"] = groceries
-        let examples = ["Tripper BV - PayPal", "PAYPAL *TRIPPER BV 123",
-                        "PayPal Europe\nReferenz 123\nIhr Einkauf bei\nTripper BV"]
+        let examples = [
+            "Tripper BV - PayPal", "PAYPAL *TRIPPER BV 123",
+            "PayPal Europe\nReferenz 123\nIhr Einkauf bei\nTripper BV",
+        ]
         for details in examples {
             let booking = DKBBooking(date: "2025-01-01", details: details, cents: -100)
             let item = TransactionCategorizer.evaluate(bookings: [booking], profile: profile)[0]
@@ -655,17 +668,21 @@ extension TransactionCategorizerTests {
         let hint = MerchantDetector.providerSuggestion("SUMUP..MUSTER.KOCHSHOP/TEST\nVISA Debitkartenumsatz vom 12.02.2025")
         XCTAssertEqual(hint?.name, "MUSTER KOCHSHOP")
         XCTAssertEqual(hint?.type, "Einzelhandel")
-        for text in ["PayPal Europe\nIhr Einkauf bei", "PayPal Europe\nIhr Einkauf bei Max Muster",
-                     "Ihr Einkauf - PayPal", "Überweisung\nMax Muster\nIhr Einkauf bei Tripper",
-                     "PAYPAL *123456", "Kartenzahlung\nSumUp *123456"] {
+        for text in [
+            "PayPal Europe\nIhr Einkauf bei", "PayPal Europe\nIhr Einkauf bei Max Muster",
+            "Ihr Einkauf - PayPal", "Überweisung\nMax Muster\nIhr Einkauf bei Tripper",
+            "PAYPAL *123456", "Kartenzahlung\nSumUp *123456",
+        ] {
             XCTAssertNil(MerchantDetector.providerSuggestion(text), text)
         }
     }
 
     func testTypeRequiresIndependentAgreement() {
         var profile = CategorizationProfile()
-        profile.corrections = ["a": MerchantCorrection(name: "Wolkenladen Nord", type: "Testbranche"),
-                               "b": MerchantCorrection(name: "Wolkenladen Süd", type: "Testbranche")]
+        profile.corrections = [
+            "a": MerchantCorrection(name: "Wolkenladen Nord", type: "Testbranche"),
+            "b": MerchantCorrection(name: "Wolkenladen Süd", type: "Testbranche"),
+        ]
         let booking = DKBBooking(date: "2025-01-01", details: "Wolkenladen Beispielhausen", cents: -100)
         func hint() -> String? {
             TransactionCategorizer.evaluate(bookings: [booking], profile: profile)[0].recognitionSuggestion?.type
@@ -741,7 +758,7 @@ extension TransactionCategorizerTests {
         XCTAssertEqual(example.merchantDecision, "corrected")
         XCTAssertEqual(example.typeDecision, "corrected")
         XCTAssertNil(example.merchantSimilarity)
-        let json = String(decoding: try JSONEncoder().encode(restored.examples), as: UTF8.self)
+        let json = try XCTUnwrap(String(data: JSONEncoder().encode(restored.examples), encoding: .utf8))
         for excluded in ["4711", "TESTORT", "Geheimtext", "123456", "2025-02-01", key] {
             XCTAssertFalse(json.contains(excluded))
         }
@@ -778,8 +795,10 @@ extension TransactionCategorizerTests {
 
 extension TransactionCategorizerTests {
     func testBusinessTypeRefundsNetAgainstPurchasesAndRespectOverrides() {
-        let categories = [CategoryResponse(id: 1, name: "Lebensmittel", type: .expense, rank: 1),
-                          CategoryResponse(id: 2, name: "Einkommen", type: .income, rank: 2)]
+        let categories = [
+            CategoryResponse(id: 1, name: "Lebensmittel", type: .expense, rank: 1),
+            CategoryResponse(id: 2, name: "Einkommen", type: .income, rank: 2),
+        ]
         let rows = [("Picnic", 300), ("REWE", 100), ("Picnic", -1000), ("Shell", 400), ("ALDI", 200)]
             .map { DKBBooking(date: "2025-01-03", details: $0.0, cents: Int64($0.1)).identified() }
         var profile = CategorizationProfile()
@@ -806,7 +825,7 @@ extension TransactionCategorizerTests {
             DKBBooking(date: "2025-01-01", details: "Gutschrift\nMira Muster\nTest A", cents: 100),
             DKBBooking(date: "2025-02-01", details: "MIRA   MUSTER · Test B", cents: 999),
             DKBBooking(date: "2025-02-01", details: "Überweisung\nMira Muster", cents: -100),
-            DKBBooking(date: "2025-02-01", details: "Andere Firma · Mira Muster", cents: 100)
+            DKBBooking(date: "2025-02-01", details: "Andere Firma · Mira Muster", cents: 100),
         ]
         var profile = CategorizationProfile()
         let rows = TransactionCategorizer.evaluate(bookings: bookings, profile: profile)

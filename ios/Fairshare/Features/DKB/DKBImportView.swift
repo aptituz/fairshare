@@ -100,18 +100,22 @@ struct DKBImportView: View {
 
     private func refresh() {
         let bookings = (ledger?.bookings ?? []) + (preview?.bookings ?? [])
-        allItems = TransactionCategorizer.evaluate(bookings: bookings, profile: profile, categories: store.categories, budgets: budgets,
-                                                  persons: store.persons, accounts: store.bankAccounts)
+        allItems = TransactionCategorizer.evaluate(
+            bookings: bookings, profile: profile, categories: store.categories, budgets: budgets,
+            persons: store.persons, accounts: store.bankAccounts)
         history = AssignmentHistory(allItems)
     }
 
     private var evaluatedItems: [CategorizedBooking] {
         let keys = newKeys
         return allItems.filter { item in
-            (preview == nil || keys.contains(item.key)) && (month.isEmpty || item.booking.date.hasPrefix(month)) &&
-            (query.isEmpty || [item.displayMerchant, item.businessType, item.personHint, item.booking.details, item.booking.date,
-                               String(format: "%.2f", Double(item.booking.cents) / 100)]
-                .compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(query.replacingOccurrences(of: ",", with: ".")) })
+            (preview == nil || keys.contains(item.key)) && (month.isEmpty || item.booking.date.hasPrefix(month))
+                && (query.isEmpty
+                    || [
+                        item.displayMerchant, item.businessType, item.personHint, item.booking.details, item.booking.date,
+                        String(format: "%.2f", Double(item.booking.cents) / 100),
+                    ]
+                    .compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(query.replacingOccurrences(of: ",", with: ".")) })
         }
     }
 
@@ -193,7 +197,9 @@ struct DKBImportView: View {
                 }
                 if destinationAvailable, let date = YearMonth(apiString: month) {
                     NavigationLink("Soll / Ist · \(ownerName)") {
-                        SpendingComparisonView(store: store, owner: owner, budgets: budgets, month: date, items: allItems.filter { $0.booking.date.hasPrefix(month) })
+                        SpendingComparisonView(
+                            store: store, owner: owner, budgets: budgets, month: date,
+                            items: allItems.filter { $0.booking.date.hasPrefix(month) })
                     }
                 }
                 if let ledger, needsBankAccountCreation(iban: ledger.iban) {
@@ -234,7 +240,9 @@ struct DKBImportView: View {
                         )
                         Button("Abbrechen", role: .cancel) { cancelDraft() }
                             .disabled(savingDraft)
-                    } else { selectionControls(visibleItems: visibleItems) }
+                    } else {
+                        selectionControls(visibleItems: visibleItems)
+                    }
                 }
                 if reviewPending {
                     Section("Mögliche Duplikate · gleicher Tag und Betrag") {
@@ -276,13 +284,16 @@ struct DKBImportView: View {
         .sheet(isPresented: $settings) {
             NavigationStack {
                 Form {
-                    Toggle("Mitteilung nach dem Teilen", isOn: Binding(
-                        get: { notify },
-                        set: { enabled in
-                            requesting = true
-                            Task { await updateNotifications(enabled) }
-                        }
-                    )).disabled(requesting)
+                    Toggle(
+                        "Mitteilung nach dem Teilen",
+                        isOn: Binding(
+                            get: { notify },
+                            set: { enabled in
+                                requesting = true
+                                Task { await updateNotifications(enabled) }
+                            }
+                        )
+                    ).disabled(requesting)
                     if denied, let settings = URL(string: UIApplication.openSettingsURLString) {
                         Link("Mitteilungen in Einstellungen erlauben", destination: settings)
                     }
@@ -323,7 +334,9 @@ struct DKBImportView: View {
                                     }
                                     Button("Abbrechen", role: .cancel) {}
                                 } message: {
-                                    Text("Alle \(ledger?.bookings.count ?? 0) Umsätze aller Monate und ihre Einzelzuordnungen werden gelöscht. „Nur Umsätze“ behält Regeln und Händlerkorrekturen. Lokal gelöschte Regeln werden bei erneuter Synchronisierung wieder geladen. Die Löschung auf allen Geräten betrifft alle synchronisierbaren Regeln dieses Kontos. Dein Budget bleibt unverändert.")
+                                    Text(
+                                        "Alle \(ledger?.bookings.count ?? 0) Umsätze aller Monate und ihre Einzelzuordnungen werden gelöscht. „Nur Umsätze“ behält Regeln und Händlerkorrekturen. Lokal gelöschte Regeln werden bei erneuter Synchronisierung wieder geladen. Die Löschung auf allen Geräten betrifft alle synchronisierbaren Regeln dieses Kontos. Dein Budget bleibt unverändert."
+                                    )
                                 }
                         }
                     }
@@ -334,7 +347,10 @@ struct DKBImportView: View {
         }
         #if DEBUG
         .sheet(isPresented: $training) {
-            MerchantTrainingView(items: allItems, examples: profile.examples, queue: MerchantReviewQueue(allItems, profile: profile), account: destinationName) { edits in
+            MerchantTrainingView(
+                items: allItems, examples: profile.examples, queue: MerchantReviewQueue(allItems, profile: profile),
+                account: destinationName
+            ) { edits in
                 profile.record(edits, items: allItems)
                 let corrections = profile.corrections
                 saveProfile()
@@ -362,8 +378,12 @@ struct DKBImportView: View {
         .toolbar {
             if !isSelecting && preview == nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { picking = true } label: { Label("Importieren", systemImage: "square.and.arrow.down") }
-                        .disabled(loading || shared)
+                    Button {
+                        picking = true
+                    } label: {
+                        Label("Importieren", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(loading || shared)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -516,10 +536,12 @@ struct DKBImportView: View {
                 }
             )
         }
-        .sheet(isPresented: Binding(
-            get: { newBudgetItemType != nil },
-            set: { if !$0 { newBudgetItemType = nil } }
-        ), onDismiss: { Task { await reloadPersonalBudgets() } }) {
+        .sheet(
+            isPresented: Binding(
+                get: { newBudgetItemType != nil },
+                set: { if !$0 { newBudgetItemType = nil } }
+            ), onDismiss: { Task { await reloadPersonalBudgets() } }
+        ) {
             if let type = newBudgetItemType {
                 BudgetItemFormSheet(
                     store: store,
@@ -699,7 +721,9 @@ struct DKBImportView: View {
             if preview == nil {
                 if ledger != nil {
                     ledger = try DKBLedger.commit(ledger, draft: nil, profile: profile, file: file)
-                } else { try profile.save(rulesFile) }
+                } else {
+                    try profile.save(rulesFile)
+                }
             }
             undo = baseline
             baseline = profile
@@ -711,6 +735,28 @@ struct DKBImportView: View {
             profile = baseline
             message = error.localizedDescription
         }
+    }
+
+    private func linkAccount(_ current: DKBLedger, targetFile: URL) async throws -> Bool {
+        creatingAccount = true
+        defer { creatingAccount = false }
+        guard
+            let account = try await store.ensureBankAccount(
+                iban: current.iban, destination: destination, preferredName: profile.pendingBankAccountName,
+                startDate: earliestDate(from: current.bookings)
+            ), let id = account.id
+        else { throw DKBStatement.Failure.account }
+        guard !Task.isCancelled, targetFile == file, current.revision == ledger?.revision, preview == nil else { return false }
+        var linked = profile
+        linked.destination = .bankAccount(id)
+        linked.pendingBankAccountLink = nil
+        linked.pendingBankAccountName = nil
+        ledger = try DKBLedger.commit(current, draft: nil, profile: linked, file: file)
+        profile = linked
+        baseline = linked
+        sources = try library.sources()
+        refresh()
+        return true
     }
 
     private func scheduleBackgroundRuleSync(link: Bool = false) {
@@ -729,40 +775,30 @@ struct DKBImportView: View {
                 let exactID = linkedAccountID
                 let needsRebind = exactID.map { destination != .bankAccount($0) } ?? false
                 if link || profile.pendingBankAccountLink == true || needsRebind {
-                    creatingAccount = true
-                    defer { creatingAccount = false }
-                    guard let account = try await store.ensureBankAccount(
-                        iban: current.iban, destination: destination, preferredName: profile.pendingBankAccountName,
-                        startDate: earliestDate(from: current.bookings)
-                    ), let id = account.id else { throw DKBStatement.Failure.account }
-                    guard !Task.isCancelled, targetFile == file, current.revision == ledger?.revision, preview == nil else { return }
-                    var linked = profile
-                    linked.destination = .bankAccount(id)
-                    linked.pendingBankAccountLink = nil
-                    linked.pendingBankAccountName = nil
-                    ledger = try DKBLedger.commit(current, draft: nil, profile: linked, file: file)
-                    profile = linked
-                    baseline = linked
-                    sources = try library.sources()
-                    refresh()
+                    guard try await linkAccount(current, targetFile: targetFile) else { return }
                 }
-                guard let accountId = linkedAccountID else { return }
-                let baseRevision = ledger?.revision
-                let baseProfile = profile
-                let result = await store.syncClassificationRules(accountId: accountId, profile: baseProfile, budgets: budgets)
-                guard !Task.isCancelled, targetFile == file, ledger?.revision == baseRevision,
-                      preview == nil, profile == baseProfile else { return }
-                syncIssue = result.failed ? "Regeln nicht vollständig synchronisiert" : nil
-                if result.conflict { message = "Bei gleichzeitigen Änderungen wurde die Serverversion übernommen." }
-                guard result.profile != baseProfile else { return }
-                ledger = try DKBLedger.commit(ledger, draft: nil, profile: result.profile, file: file)
-                profile = result.profile
-                baseline = profile
-                refresh()
+                try await syncLinkedRules(targetFile: targetFile)
             } catch {
                 if !Task.isCancelled && targetFile == file { syncIssue = "Synchronisierung ausstehend" }
             }
         }
+    }
+
+    private func syncLinkedRules(targetFile: URL) async throws {
+        guard let accountId = linkedAccountID else { return }
+        let baseRevision = ledger?.revision
+        let baseProfile = profile
+        let result = await store.syncClassificationRules(accountId: accountId, profile: baseProfile, budgets: budgets)
+        guard !Task.isCancelled, targetFile == file, ledger?.revision == baseRevision,
+            preview == nil, profile == baseProfile
+        else { return }
+        syncIssue = result.failed ? "Regeln nicht vollständig synchronisiert" : nil
+        if result.conflict { message = "Bei gleichzeitigen Änderungen wurde die Serverversion übernommen." }
+        guard result.profile != baseProfile else { return }
+        ledger = try DKBLedger.commit(ledger, draft: nil, profile: result.profile, file: file)
+        profile = result.profile
+        baseline = profile
+        refresh()
     }
 
     private func updateNotifications(_ enabled: Bool) async {
@@ -780,7 +816,9 @@ struct DKBImportView: View {
 
     private func reloadPersonalBudgets() async {
         guard let owner else { return }
-        do { personalBudgets[owner] = try await store.statementBudgetItems(for: owner) } catch { if !Task.isCancelled { message = error.localizedDescription } }
+        do { personalBudgets[owner] = try await store.statementBudgetItems(for: owner) } catch {
+            if !Task.isCancelled { message = error.localizedDescription }
+        }
     }
 
     private func activate(_ url: URL, sync: Bool = true) throws {
@@ -832,15 +870,15 @@ struct DKBImportView: View {
     }
 
     private func applyDecisions() {
-            preview?.bookings.removeAll { row in
-                guard let id = row.ledgerID else { return false }
-                return decisions[id] == false
-            }
-            skipped += decisions.values.filter { !$0 }.count
-            matches = [:]
-            decisions = [:]
-            refresh()
+        preview?.bookings.removeAll { row in
+            guard let id = row.ledgerID else { return false }
+            return decisions[id] == false
         }
+        skipped += decisions.values.filter { !$0 }.count
+        matches = [:]
+        decisions = [:]
+        refresh()
+    }
 
     private func cancelDraft() {
         do {
@@ -886,7 +924,8 @@ struct DKBImportView: View {
     private func rows(_ items: [CategorizedBooking], allItems: [CategorizedBooking]) -> some View {
         ForEach(items) { item in
             let isRowSelected = selectedKeys.contains(item.key)
-            let topSuggestion = item.resolution == nil
+            let topSuggestion =
+                item.resolution == nil
                 ? TransactionCategorizer.suggestions(
                     for: item,
                     in: allItems,
@@ -919,7 +958,9 @@ struct DKBImportView: View {
                 } else {
                     if destinationAvailable {
                         sheetPayload = CategorizationSheetPayload(items: [item])
-                    } else { message = "Konto nicht verfügbar. Bitte den Auszug erneut öffnen und das Konto wählen." }
+                    } else {
+                        message = "Konto nicht verfügbar. Bitte den Auszug erneut öffnen und das Konto wählen."
+                    }
                 }
             }
         }

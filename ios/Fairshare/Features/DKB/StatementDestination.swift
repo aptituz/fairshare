@@ -122,8 +122,9 @@ struct StatementLibrary {
         return try files.sorted { $0.path < $1.path }.compactMap { url in
             let name = url.lastPathComponent
             guard name.hasPrefix(scope + "-"), name.hasSuffix(".json"),
-                  name.dropFirst(scope.count + 1).dropLast(5).wholeMatch(of: #/[a-f0-9]{64}/#) != nil,
-                  let ledger = try DKBLedger.load(url) else { return nil }
+                name.dropFirst(scope.count + 1).dropLast(5).wholeMatch(of: #/[a-f0-9]{64}/#) != nil,
+                let ledger = try DKBLedger.load(url)
+            else { return nil }
             return Source(id: url, label: ledger.accountLabel, destination: ledger.profile?.destination ?? .shared)
         }
     }
@@ -226,7 +227,8 @@ struct StatementDestinationPicker: View {
                                     destination: selected,
                                     persons: store.persons
                                 )
-                                hasCustomName = !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                hasCustomName =
+                                    !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                     && newValue != suggested
                             }
                     }
@@ -234,7 +236,9 @@ struct StatementDestinationPicker: View {
                     Text("Budget")
                 } footer: {
                     if willCreateBankAccount {
-                        Text("Für die erkannte IBAN wird beim Speichern automatisch ein Bankkonto angelegt und für den Regel-Sync verwendet.")
+                        Text(
+                            "Für die erkannte IBAN wird beim Speichern automatisch ein Bankkonto angelegt und für den Regel-Sync verwendet."
+                        )
                     }
                 }
                 if !store.bankAccounts.isEmpty {
@@ -244,9 +248,13 @@ struct StatementDestinationPicker: View {
                                 option(.bankAccount(id), account.name + " · " + store.personName(for: account.ownerId))
                             }
                         }
-                    } header: { Text("Bankkonten") } footer: {
+                    } header: {
+                        Text("Bankkonten")
+                    } footer: {
                         if willAttachIBANToSelectedAccount {
-                            Text("Die erkannte IBAN wird beim Speichern diesem Bankkonto zugeordnet. Regeln werden im Hintergrund synchronisiert.")
+                            Text(
+                                "Die erkannte IBAN wird beim Speichern diesem Bankkonto zugeordnet. Regeln werden im Hintergrund synchronisiert."
+                            )
                         } else {
                             Text("Es gilt das Budget des Inhabers. Regeln werden im Hintergrund mit dem Konto synchronisiert.")
                         }
@@ -272,8 +280,7 @@ struct StatementDestinationPicker: View {
                 }
             }
             .onChange(of: matchedAccount?.id, initial: true) { _, id in
-                if let id { selected = .bankAccount(id) }
-                else if let target = selected, !selectable(target) { selected = nil }
+                if let id { selected = .bankAccount(id) } else if let target = selected, !selectable(target) { selected = nil }
             }
             .onChange(of: selected) { _, newValue in
                 guard let newValue, !hasCustomName else { return }
@@ -288,13 +295,15 @@ struct StatementDestinationPicker: View {
     }
 
     private func option(_ target: StatementDestination, _ name: String) -> some View {
-        Button { selected = target } label: {
+        Button {
+            selected = target
+        } label: {
             HStack {
                 Text(name).foregroundStyle(.primary)
                 Spacer()
                 if selected == target { Image(systemName: "checkmark") }
             }
         }.disabled(!selectable(target))
-        .accessibilityAddTraits(selected == target ? .isSelected : [])
+            .accessibilityAddTraits(selected == target ? .isSelected : [])
     }
 }

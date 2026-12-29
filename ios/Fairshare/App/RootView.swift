@@ -95,14 +95,21 @@ struct RootView: View {
                 if let scope = importScope, (try? StatementInbox.pending(scope)) != nil {
                     documentURL = nil
                     importError = StatementInbox.Failure.pending.localizedDescription
-                } else { checkInbox() }
+                } else {
+                    checkInbox()
+                }
             }
         }
-        .alert("Umsätze", isPresented: Binding(
-            get: { importError != nil }, set: { if !$0 { importError = nil } }
-        )) {
+        .alert(
+            "Umsätze",
+            isPresented: Binding(
+                get: { importError != nil }, set: { if !$0 { importError = nil } }
+            )
+        ) {
             Button("OK") { importError = nil }
-        } message: { Text(importError ?? "") }
+        } message: {
+            Text(importError ?? "")
+        }
         .background {
             SecurityWindow(
                 visible: authStore.isAuthenticated && (appLockStore.isLocked || shouldShowPrivacyCover)

@@ -25,8 +25,10 @@ struct RuleImpact {
     var incoming = 0
     var replaced = 0
 
-    init(items: [CategorizedBooking], newKeys: Set<String>, proposed: CategorizationProfile,
-         categories: [CategoryResponse]? = nil, budgets: [BudgetItemResponse] = []) {
+    init(
+        items: [CategorizedBooking], newKeys: Set<String>, proposed: CategorizationProfile,
+        categories: [CategoryResponse]? = nil, budgets: [BudgetItemResponse] = []
+    ) {
         let catalog = categories.map { values in
             Dictionary(uniqueKeysWithValues: values.compactMap { category in category.id.map { ($0, category) } })
         }
@@ -99,22 +101,32 @@ struct MerchantEditor: View {
                 }
                 Section {
                     Text("Deine Angaben helfen bei künftigen Vorschlägen für dieses Konto auf diesem Gerät.")
-                    Text("Gilt für \(count) Buchungen mit derselben Händlerkennung und künftige Treffer. Händler- und Branchenregeln werden neu ausgewertet.")
+                    Text(
+                        "Gilt für \(count) Buchungen mit derselben Händlerkennung und künftige Treffer. Händler- und Branchenregeln werden neu ausgewertet."
+                    )
                     if profile.corrections?[key] != nil {
-                        Button("Korrektur entfernen", role: .destructive) { save(nil); dismiss() }
+                        Button("Korrektur entfernen", role: .destructive) {
+                            save(nil)
+                            dismiss()
+                        }
                     }
                 }
             }
             .navigationTitle("Händler korrigieren")
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear { name = item.displayMerchant ?? ""; type = item.businessType ?? "" }
+            .onAppear {
+                name = item.displayMerchant ?? ""
+                type = item.businessType ?? ""
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") {
                         let cleaned = type.trimmingCharacters(in: .whitespacesAndNewlines)
-                        save(MerchantCorrection(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                                                type: cleaned.isEmpty ? nil : cleaned))
+                        save(
+                            MerchantCorrection(
+                                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                type: cleaned.isEmpty ? nil : cleaned))
                         dismiss()
                     }.disabled(key.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -147,12 +159,16 @@ struct LearnedMerchantsView: View {
                     save()
                 }
             } footer: {
-                Text("Nur auf diesem Gerät und für dieses Konto. Wische bei einem Umsatz nach links und wähle „Händler“, um Name und Branche zu korrigieren.")
+                Text(
+                    "Nur auf diesem Gerät und für dieses Konto. Wische bei einem Umsatz nach links und wähle „Händler“, um Name und Branche zu korrigieren."
+                )
             }
             if !keys.isEmpty {
                 Button("Alle Korrekturen zurücksetzen", role: .destructive) { reset = true }
-                    .confirmationDialog("Alle Korrekturen für dieses Konto entfernen?", isPresented: $reset,
-                                        titleVisibility: .visible) {
+                    .confirmationDialog(
+                        "Alle Korrekturen für dieses Konto entfernen?", isPresented: $reset,
+                        titleVisibility: .visible
+                    ) {
                         Button("Zurücksetzen", role: .destructive) {
                             profile.corrections = nil
                             save()
@@ -190,7 +206,9 @@ struct MerchantTrainingView: View {
                 } header: {
                     Text("\(account) · Alle Monate")
                 } footer: {
-                    Text("Häufige und unsichere Treffer stehen oben. Tippe auf einen Eintrag, um die Umsätze zu prüfen. Mit dem Kreis wählst du vollständige Vorschläge aus.")
+                    Text(
+                        "Häufige und unsichere Treffer stehen oben. Tippe auf einen Eintrag, um die Umsätze zu prüfen. Mit dem Kreis wählst du vollständige Vorschläge aus."
+                    )
                 }
                 NavigationLink("Trainingsdaten exportieren (\(examples.count))") {
                     MerchantExportView(examples: examples)
@@ -211,7 +229,9 @@ struct MerchantTrainingView: View {
                             .accessibilityValue(selected.contains(group.id) ? "Ausgewählt" : "Nicht ausgewählt")
                             .buttonStyle(.borderless)
                         }
-                        Button { editing = group } label: {
+                        Button {
+                            editing = group
+                        } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(group.prefilledName.isEmpty ? "Händler prüfen" : group.prefilledName)
@@ -236,8 +256,10 @@ struct MerchantTrainingView: View {
                         .frame(maxWidth: .infinity).background(.bar)
                 }
             }
-            .confirmationDialog("Vorschläge für \(count) Umsätze übernehmen?", isPresented: $confirming,
-                                titleVisibility: .visible) {
+            .confirmationDialog(
+                "Vorschläge für \(count) Umsätze übernehmen?", isPresented: $confirming,
+                titleVisibility: .visible
+            ) {
                 Button("Bestätigen") { apply(queue.batch(selected)) }
             } message: {
                 Text("Gilt auch für künftige Treffer. Händler- und Branchenregeln werden neu ausgewertet.")
@@ -299,7 +321,8 @@ private struct MerchantGroupEditor: View {
                             HStack {
                                 Image(systemName: excluded.contains(key) ? "circle" : "checkmark.circle.fill")
                                 VStack(alignment: .leading) {
-                                    Text(item.booking.date + " · " + TransactionRowFormatting.formattedAmount(cents: item.booking.cents)).bold()
+                                    Text(item.booking.date + " · " + TransactionRowFormatting.formattedAmount(cents: item.booking.cents))
+                                        .bold()
                                     Text(item.booking.details).font(.caption)
                                 }
                             }
@@ -357,14 +380,20 @@ private struct MerchantExportView: View {
     var body: some View {
         List {
             Section {
-                Text("Prüfe jeden Eintrag. Namen und Orte können enthalten sein. Wähle nur öffentliche Händler ohne persönliche Angaben. Speichere die Datei außerhalb des Projekts.")
+                Text(
+                    "Prüfe jeden Eintrag. Namen und Orte können enthalten sein. Wähle nur öffentliche Händler ohne persönliche Angaben. Speichere die Datei außerhalb des Projekts."
+                )
                 Text("Ähnlichkeit ist keine Trefferwahrscheinlichkeit. Regeln haben keinen Messwert.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             ForEach(examples, id: \.self) { example in
-                Toggle(isOn: Binding(get: { selected.contains(example) }, set: { enabled in
-                    if enabled { selected.insert(example) } else { selected.remove(example) }
-                })) {
+                Toggle(
+                    isOn: Binding(
+                        get: { selected.contains(example) },
+                        set: { enabled in
+                            if enabled { selected.insert(example) } else { selected.remove(example) }
+                        })
+                ) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(example.descriptor).bold()
                         Text("Vorschlag: " + (example.predictedMerchant ?? "–") + " · " + (example.predictedType ?? "–"))
@@ -386,8 +415,10 @@ private struct MerchantExportView: View {
                 } catch { failed = true }
             }.disabled(selected.isEmpty).buttonStyle(.borderedProminent).padding().background(.bar)
         }
-        .fileExporter(isPresented: $exporting, document: document, contentType: .json,
-                      defaultFilename: "fairshare-merchant-training") { result in
+        .fileExporter(
+            isPresented: $exporting, document: document, contentType: .json,
+            defaultFilename: "fairshare-merchant-training"
+        ) { result in
             if case .failure = result { failed = true }
             document = nil
         }

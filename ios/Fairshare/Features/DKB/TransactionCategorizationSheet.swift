@@ -210,10 +210,10 @@ struct TransactionCategorizationSheet: View {
     private var prefillFrequencyForNewItem: BudgetFrequency {
         let oneTimeTypes: Set<String> = [
             "fluggesellschaft", "unterkunft", "autovermietung", "reise",
-            "elektronik", "einrichtung", "mode", "spielwaren", "onlinehandel", "baumarkt"
+            "elektronik", "einrichtung", "mode", "spielwaren", "onlinehandel", "baumarkt",
         ]
         if let type = singleItem?.businessType,
-           oneTimeTypes.contains(TransactionCategorizer.normalizedKey(type))
+            oneTimeTypes.contains(TransactionCategorizer.normalizedKey(type))
         {
             return .oneTime
         }
@@ -316,13 +316,17 @@ struct TransactionCategorizationSheet: View {
                     }
                 }
             }
-            .confirmationDialog("Zuordnung bestätigen", isPresented: $confirming, titleVisibility: .visible, presenting: pending) { assignment in
+            .confirmationDialog(
+                "Zuordnung bestätigen", isPresented: $confirming, titleVisibility: .visible, presenting: pending
+            ) { assignment in
                 Button("Zuordnung übernehmen") { confirm(assignment) }
                 Button("Abbrechen", role: .cancel) {}
             } message: { assignment in
                 Text(impactText(assignment))
             }
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Budgetposten oder Kategorie suchen")
+            .searchable(
+                text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Budgetposten oder Kategorie suchen"
+            )
             .navigationTitle(items.count == 1 ? "Kategorisieren" : "\(items.count) Buchungen zuweisen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -383,15 +387,16 @@ struct TransactionCategorizationSheet: View {
         } else {
             TransactionCategorizer.apply(assignment: assignment, to: items, in: &proposed)
         }
-        let impact = RuleImpact(items: allItems, newKeys: newKeys, proposed: proposed,
-                                categories: store.categories, budgets: sharedBudgetItems)
+        let impact = RuleImpact(
+            items: allItems, newKeys: newKeys, proposed: proposed,
+            categories: store.categories, budgets: sharedBudgetItems)
         let title = assignment.displayName(using: store.categories, budgetItems: deduplicatedItems)
         let selected = singleItem.map { scopeTitle(scope, item: $0) } ?? "Nur Auswahl"
         return """
-        \(title) · \(selected)
-        Änderungen: \(impact.saved) gespeichert, \(impact.incoming) im Import.
-        Davon ersetzt: \(impact.replaced) bestehende Zuordnungen.
-        """
+            \(title) · \(selected)
+            Änderungen: \(impact.saved) gespeichert, \(impact.incoming) im Import.
+            Davon ersetzt: \(impact.replaced) bestehende Zuordnungen.
+            """
     }
 
     private func singleBookingSection(_ singleItem: CategorizedBooking) -> some View {
@@ -439,10 +444,13 @@ struct TransactionCategorizationSheet: View {
                 }
                 ForEach(items.prefix(3)) { entry in
                     HStack {
-                        Text(entry.displayMerchant ?? entry.booking.details.split(whereSeparator: \.isNewline).first.map(String.init) ?? entry.booking.date)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        Text(
+                            entry.displayMerchant ?? entry.booking.details.split(whereSeparator: \.isNewline).first.map(String.init)
+                                ?? entry.booking.date
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                         Spacer()
                         Text(Decimal(entry.booking.cents) / 100, format: .currency(code: "EUR"))
                             .font(.caption.monospacedDigit())
@@ -484,9 +492,9 @@ struct TransactionCategorizationSheet: View {
             Text("Anwenden auf")
         } footer: {
             if let merchant = singleItem.displayMerchant,
-               TransactionCategorizer.reviewRecommendedMerchants.contains(
-                   TransactionCategorizer.normalizedKey(merchant)
-               )
+                TransactionCategorizer.reviewRecommendedMerchants.contains(
+                    TransactionCategorizer.normalizedKey(merchant)
+                )
             {
                 Text("Gemischter Händler – standardmäßig nur für diese Buchung.")
             }
@@ -577,7 +585,7 @@ struct TransactionCategorizationSheet: View {
                 }
                 Spacer()
                 if case let .budgetItem(currentId, _, _, _) = commonAssignment,
-                   currentId == stableId
+                    currentId == stableId
                 {
                     Image(systemName: "checkmark")
                         .foregroundStyle(Color.accentColor)
@@ -598,7 +606,7 @@ struct TransactionCategorizationSheet: View {
                 .foregroundStyle(hasItems ? .secondary : .primary)
                 Spacer()
                 if case let .category(currentId, _) = commonAssignment,
-                   currentId == categoryId
+                    currentId == categoryId
                 {
                     Image(systemName: "checkmark")
                         .foregroundStyle(Color.accentColor)

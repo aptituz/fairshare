@@ -99,6 +99,35 @@ enum ClassificationRuleSync {
         var conflict = false
     }
 
+    private static func indexedRules(_ remoteList: [ClassificationRuleResponseDTO], accountId: Int64) -> [String:
+        ClassificationRuleResponseDTO]
+    {
+        var server: [String: ClassificationRuleResponseDTO] = [:]
+        for rule in remoteList where rule.bankAccountId == accountId {
+            // DKB ledgers store EUR cents. Leave foreign-currency rules untouched.
+            if rule.matchType == .merchantAmount && rule.currency?.uppercased() != "EUR" { continue }
+            let key = fingerprint(
+                matchType: rule.matchType, matchValue: rule.matchValue,
+                amount: rule.amount, currency: rule.currency)
+            server[key] = rule
+        }
+
+        return server
+    }
+
+    private static func applyServerChange(
+        _ remote: ClassificationRuleResponseDTO?, edit: ClassificationRuleRequestDTO?,
+        localChanged: Bool, target: CategoryAssignment?, result: inout Result
+    ) {
+        if localChanged && (edit != nil || remote != nil) { result.conflict = true }
+        if let remote, let target {
+            if let edit { remove(edit, from: &result.profile) }
+            applyRemoteRule(remote, assignment: target, to: &result.profile)
+        } else if let edit {
+            remove(edit, from: &result.profile)
+        }
+    }
+
     static func sync(
         accountId: Int64,
         profile: CategorizationProfile,
@@ -120,15 +149,7 @@ enum ClassificationRuleSync {
         var snapshots = previous
         var legacyRemaining = legacy
         let local = localRules(from: profile)
-        var server: [String: ClassificationRuleResponseDTO] = [:]
-        for rule in remoteList where rule.bankAccountId == accountId {
-            // DKB ledgers store EUR cents. Leave foreign-currency rules untouched.
-            if rule.matchType == .merchantAmount && rule.currency?.uppercased() != "EUR" { continue }
-            let key = fingerprint(matchType: rule.matchType, matchValue: rule.matchValue,
-                                  amount: rule.amount, currency: rule.currency)
-            server[key] = rule
-        }
-
+        let server = indexedRules(remoteList, accountId: accountId)
         let keys = Set(local.keys).union(server.keys).union(previous.keys).union(legacy.keys)
         for key in keys.sorted() {
             if Task.isCancelled { break }
@@ -144,13 +165,8 @@ enum ClassificationRuleSync {
                 if let remote, let edit, sameTarget(edit, remote) {
                     snapshots[key] = remote
                 } else if remoteChanged {
-                    if localChanged && (edit != nil || remote != nil) { result.conflict = true }
-                    if let remote, let target = assignment(from: remote, categories: categories, budgets: budgets) {
-                        if let edit { remove(edit, from: &result.profile) }
-                        applyRemoteRule(remote, assignment: target, to: &result.profile)
-                    } else if let edit {
-                        remove(edit, from: &result.profile)
-                    }
+                    let target = remote.flatMap { assignment(from: $0, categories: categories, budgets: budgets) }
+                    applyServerChange(remote, edit: edit, localChanged: localChanged, target: target, result: &result)
                     snapshots[key] = remote
                 } else if let edit {
                     if let remote {

@@ -67,7 +67,8 @@ struct BudgetItemFormSheet: View {
             formatter.usesGroupingSeparator = false
             formatter.minimumFractionDigits = 2
             formatter.maximumFractionDigits = 2
-            _amountText = State(initialValue: formatter.string(from: prefillAmount as NSDecimalNumber) ?? DecimalInputParser.formatForInput(prefillAmount))
+            _amountText = State(
+                initialValue: formatter.string(from: prefillAmount as NSDecimalNumber) ?? DecimalInputParser.formatForInput(prefillAmount))
         } else {
             _amountText = State(initialValue: "")
         }

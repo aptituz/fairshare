@@ -864,7 +864,8 @@ actor FairshareAPIClient: FairshareAPIProviding {
 
     private func updateBankAccountsCapability(from response: HTTPURLResponse) {
         let capabilityHeader = response.value(forHTTPHeaderField: Self.bankAccountsCapabilityHeader) ?? ""
-        let advertised = capabilityHeader
+        let advertised =
+            capabilityHeader
             .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .contains(Self.bankAccountsCapabilityToken)

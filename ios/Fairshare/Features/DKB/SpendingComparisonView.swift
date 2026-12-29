@@ -16,8 +16,10 @@ struct SpendingComparison {
     var openCredits: Decimal = 0
     var unresolved = 0
 
-    init(groups: [ExpensePersonGroupResponse], items: [CategorizedBooking],
-         categories: [CategoryResponse], budgets: [BudgetItemResponse], owner: Int64? = nil) {
+    init(
+        groups: [ExpensePersonGroupResponse], items: [CategorizedBooking],
+        categories: [CategoryResponse], budgets: [BudgetItemResponse], owner: Int64? = nil
+    ) {
         for group in groups where group.personId == owner {
             for category in group.categories {
                 let key = category.categoryId
@@ -29,8 +31,10 @@ struct SpendingComparison {
         addActuals(items, categories: categories, budgets: budgets)
     }
 
-    private mutating func addActuals(_ items: [CategorizedBooking], categories: [CategoryResponse],
-                                     budgets: [BudgetItemResponse]) {
+    private mutating func addActuals(
+        _ items: [CategorizedBooking], categories: [CategoryResponse],
+        budgets: [BudgetItemResponse]
+    ) {
         for item in items {
             let amount = Decimal(item.booking.cents) / 100
             let key: Int64?
@@ -70,8 +74,9 @@ struct SpendingComparisonView: View {
     var body: some View {
         List {
             if let summary {
-                let comparison = SpendingComparison(groups: summary.expenseGroups, items: items,
-                                                    categories: store.categories, budgets: budgets, owner: owner)
+                let comparison = SpendingComparison(
+                    groups: summary.expenseGroups, items: items,
+                    categories: store.categories, budgets: budgets, owner: owner)
                 let rows = comparison.rows.values.sorted { $0.name < $1.name }
                 Section("\(store.personName(for: owner)) · \(month.displayTitle)") {
                     amounts("Gesamt", rows.reduce(0) { $0 + $1.planned }, rows.reduce(0) { $0 + $1.actual })
@@ -89,7 +94,9 @@ struct SpendingComparisonView: View {
             } else if let failure {
                 Text(failure)
                 Button("Erneut versuchen") { retry += 1 }
-            } else { ProgressView() }
+            } else {
+                ProgressView()
+            }
         }
         .navigationTitle("Soll / Ist")
         .task(id: retry) {
@@ -103,8 +110,9 @@ struct SpendingComparisonView: View {
             Text(name).bold()
             LabeledContent("Soll", value: planned, format: .currency(code: "EUR"))
             LabeledContent("Ist", value: actual, format: .currency(code: "EUR"))
-            LabeledContent(actual > planned ? "Über Budget" : "Übrig",
-                           value: abs(planned - actual), format: .currency(code: "EUR"))
+            LabeledContent(
+                actual > planned ? "Über Budget" : "Übrig",
+                value: abs(planned - actual), format: .currency(code: "EUR"))
         }
     }
 }

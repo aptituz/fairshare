@@ -25,7 +25,8 @@ enum TransactionRowFormatting {
 
     static func formattedAmount(cents: Int64) -> String {
         let absAmount = Decimal(cents.magnitude) / 100
-        let formatted = germanAmountFormatter.string(from: NSDecimalNumber(decimal: absAmount))
+        let formatted =
+            germanAmountFormatter.string(from: NSDecimalNumber(decimal: absAmount))
             ?? String(format: "%.2f €", Double(cents.magnitude) / 100)
         if cents > 0 {
             return "+\(formatted)"
@@ -37,7 +38,8 @@ enum TransactionRowFormatting {
     }
 
     static func bookingTypeLabel(from details: String) -> String? {
-        let firstLine = details
+        let firstLine =
+            details
             .split(whereSeparator: \.isNewline)
             .first
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
@@ -47,7 +49,8 @@ enum TransactionRowFormatting {
 
     static func displayTitle(for item: CategorizedBooking) -> String {
         if let merchant = item.displayMerchant?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !merchant.isEmpty {
+            !merchant.isEmpty
+        {
             return merchant
         }
         let lines = item.booking.details
@@ -86,7 +89,8 @@ enum TransactionRowFormatting {
             return "Überweisung (Echtzeit)"
         }
         if lowered.contains("kartenzahlung") || lowered.contains("visa debit") || lowered.contains("girocard")
-            || lowered.contains("debitkarte") {
+            || lowered.contains("debitkarte")
+        {
             return "Kartenzahlung"
         }
         if lowered.contains("dauerauftrag") {
@@ -163,9 +167,11 @@ struct TransactionRowView: View {
                     Label(person, systemImage: "person.circle").font(.caption).foregroundStyle(.secondary)
                 }
                 if let hint = item.recognitionSuggestion, !isSelecting {
-                    Label("Vorschlag: " + [hint.name, hint.type].compactMap { $0 }.joined(separator: " · "),
-                          systemImage: "sparkles")
-                        .font(.caption).foregroundStyle(.indigo).lineLimit(2)
+                    Label(
+                        "Vorschlag: " + [hint.name, hint.type].compactMap { $0 }.joined(separator: " · "),
+                        systemImage: "sparkles"
+                    )
+                    .font(.caption).foregroundStyle(.indigo).lineLimit(2)
                     Text("Zum Prüfen nach links wischen").font(.caption2).foregroundStyle(.secondary)
                 }
                 statusBadge
@@ -272,7 +278,8 @@ private struct TransactionLeadingIcon: View {
         }
         let type = raw.lowercased()
         if type.contains("supermarkt") || type.contains("lebensmittel") || type.contains("feinkost")
-            || type.contains("hofladen") || type.contains("kochbox") {
+            || type.contains("hofladen") || type.contains("kochbox")
+        {
             return ("cart.fill", .blue)
         }
         if type.contains("getränk") {
@@ -287,13 +294,22 @@ private struct TransactionLeadingIcon: View {
         if type.contains("restaurant") || type.contains("gastronomie") {
             return ("fork.knife", .orange)
         }
+        return serviceIcon(type)
+    }
+
+    private func serviceIcon(_ type: String) -> (symbol: String, tint: Color)? {
         if type.contains("apotheke") || type.contains("krankenkasse") || type.contains("arzt")
-            || type.contains("optiker") || type.contains("hörakustik") {
+            || type.contains("optiker") || type.contains("hörakustik")
+        {
             return ("cross.case.fill", .red)
         }
         if type.contains("drogerie") || type.contains("kosmetik") {
             return ("sparkles", .pink)
         }
+        return travelIcon(type)
+    }
+
+    private func travelIcon(_ type: String) -> (symbol: String, tint: Color)? {
         if type.contains("tankstelle") || type.contains("raststätte") || type.contains("ladestation") {
             return ("fuelpump.fill", .yellow)
         }
@@ -302,21 +318,28 @@ private struct TransactionLeadingIcon: View {
         }
         if type == "parken" { return ("parkingsign.circle.fill", .blue) }
         if type.contains("mobilität") || type.contains("carsharing")
-            || type.contains("auto") {
+            || type.contains("auto")
+        {
             return ("car.fill", .blue)
         }
         if type.contains("flug") || type.contains("reise") || type.contains("unterkunft") {
             return ("airplane", .cyan)
         }
+        return leisureIcon(type)
+    }
+
+    private func leisureIcon(_ type: String) -> (symbol: String, tint: Color)? {
         if type.contains("streaming") || type.contains("kino") || type.contains("gaming")
-            || type.contains("rundfunk") {
+            || type.contains("rundfunk")
+        {
             return ("play.rectangle.fill", .red)
         }
         if type.contains("versicherung") {
             return ("shield.fill", .indigo)
         }
         if type.contains("behörde") || type.contains("kommune") || type.contains("steuer")
-            || type.contains("kita") || type.contains("finanz") {
+            || type.contains("kita") || type.contains("finanz")
+        {
             return ("building.columns.fill", .gray)
         }
         if type.contains("energie") {
@@ -326,9 +349,14 @@ private struct TransactionLeadingIcon: View {
             return ("house.fill", .teal)
         }
         if type.contains("telefon") || type.contains("internet") || type.contains("hosting")
-            || type.contains("digital") || type.contains("elektronik") {
+            || type.contains("digital") || type.contains("elektronik")
+        {
             return ("laptopcomputer", .blue)
         }
+        return shoppingIcon(type)
+    }
+
+    private func shoppingIcon(_ type: String) -> (symbol: String, tint: Color)? {
         if type.contains("fitness") {
             return ("figure.run", .mint)
         }
@@ -341,7 +369,8 @@ private struct TransactionLeadingIcon: View {
         if type.contains("mode") || type.contains("handel") || type.contains("einrichtung")
             || type.contains("baumarkt") || type.contains("spielwaren") || type.contains("buch")
             || type.contains("bastel") || type.contains("baby") || type.contains("garten")
-            || type.contains("post") || type.contains("kinderbedarf") || type.contains("secondhand") {
+            || type.contains("post") || type.contains("kinderbedarf") || type.contains("secondhand")
+        {
             return ("bag.fill", .purple)
         }
         return ("storefront.fill", .accentColor)

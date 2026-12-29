@@ -88,24 +88,34 @@ private actor MockClassificationSyncAPI: FairshareAPIProviding {
     }
 
     // Unused protocol stubs
-    func fetchAuthStatus() async throws -> AuthStatusResponse { fatalError() }
-    func setup(username: String, password: String) async throws -> AuthResponse { fatalError() }
-    func login(username: String, password: String) async throws -> AuthResponse { fatalError() }
+    func fetchAuthStatus() async throws -> AuthStatusResponse { fatalError("Unexpected API call: \(#function)") }
+    func setup(username: String, password: String) async throws -> AuthResponse { fatalError("Unexpected API call: \(#function)") }
+    func login(username: String, password: String) async throws -> AuthResponse { fatalError("Unexpected API call: \(#function)") }
     func refreshAccessToken() async -> Bool { false }
     func logout() async {}
-    func fetchCurrentUser() async throws -> AuthUserResponse { fatalError() }
-    func changePassword(currentPassword: String, newPassword: String) async throws -> AuthResponse { fatalError() }
-    func fetchMonthlySummary(month: YearMonth) async throws -> MonthlySummaryResponse { fatalError() }
-    func fetchCostSplit(month: YearMonth) async throws -> MonthlyCostSplitResponse { fatalError() }
-    func fetchYearlySummary(year: Int) async throws -> YearlySummaryResponse { fatalError() }
-    func fetchYearlyExpenses(year: Int, personId: Int64?) async throws -> YearlyExpenseSummaryResponse { fatalError() }
+    func fetchCurrentUser() async throws -> AuthUserResponse { fatalError("Unexpected API call: \(#function)") }
+    func changePassword(currentPassword: String, newPassword: String) async throws -> AuthResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
+    func fetchMonthlySummary(month: YearMonth) async throws -> MonthlySummaryResponse { fatalError("Unexpected API call: \(#function)") }
+    func fetchCostSplit(month: YearMonth) async throws -> MonthlyCostSplitResponse { fatalError("Unexpected API call: \(#function)") }
+    func fetchYearlySummary(year: Int) async throws -> YearlySummaryResponse { fatalError("Unexpected API call: \(#function)") }
+    func fetchYearlyExpenses(year: Int, personId: Int64?) async throws -> YearlyExpenseSummaryResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
     func fetchCategories() async throws -> [CategoryResponse] { [] }
-    func createCategory(_ request: CreateCategoryRequest) async throws -> CategoryResponse { fatalError() }
-    func updateCategory(id: Int64, _ request: UpdateCategoryRequest) async throws -> CategoryResponse { fatalError() }
+    func createCategory(_ request: CreateCategoryRequest) async throws -> CategoryResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
+    func updateCategory(id: Int64, _ request: UpdateCategoryRequest) async throws -> CategoryResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
     func deleteCategory(id: Int64) async throws {}
     func fetchPersons() async throws -> [PersonResponse] { persons }
-    func createPerson(_ request: CreatePersonRequest) async throws -> PersonResponse { fatalError() }
-    func updatePerson(id: Int64, _ request: UpdatePersonRequest) async throws -> PersonResponse { fatalError() }
+    func createPerson(_ request: CreatePersonRequest) async throws -> PersonResponse { fatalError("Unexpected API call: \(#function)") }
+    func updatePerson(id: Int64, _ request: UpdatePersonRequest) async throws -> PersonResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
     func setPersonPassword(id: Int64, newPassword: String) async throws {}
     func fetchBankAccounts() async throws -> [BankAccountResponse] { accounts }
 
@@ -153,20 +163,38 @@ private actor MockClassificationSyncAPI: FairshareAPIProviding {
     }
     func deleteBankAccount(id: Int64) async throws {}
     func fetchWealthBalances(year: Int) async throws -> [BankAccountBalanceMonthResponse] { [] }
-    func createBankAccountBalance(accountId: Int64, request: CreateBankAccountBalanceRequest) async throws -> BankAccountBalanceResponse { fatalError() }
+    func createBankAccountBalance(accountId: Int64, request: CreateBankAccountBalanceRequest) async throws -> BankAccountBalanceResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
     func createBankAccountBalancesBulk(_ request: CreateBankAccountBalancesRequest) async throws -> [BankAccountBalanceResponse] { [] }
     func deleteBankAccountBalance(id: Int64) async throws {}
-    func fetchBudgetItems(type: BudgetItemType?, month: YearMonth?, personId: Int64?, shared: Bool?) async throws -> [BudgetItemResponse] { [] }
-    func createBudgetItem(_ request: CreateBudgetItemRequest) async throws -> BudgetItemResponse { fatalError() }
-    func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse { fatalError() }
+    func fetchBudgetItems(type: BudgetItemType?, month: YearMonth?, personId: Int64?, shared: Bool?) async throws -> [BudgetItemResponse] {
+        []
+    }
+    func createBudgetItem(_ request: CreateBudgetItemRequest) async throws -> BudgetItemResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
+    func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
     func deleteBudgetItem(id: Int64) async throws {}
-    func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse { fatalError() }
-    func changeBudgetItemValue(id: Int64, _ request: BudgetItemValueChangeRequest) async throws -> BudgetItemResponse { fatalError() }
-    func suspendBudgetItem(id: Int64, _ request: SuspendBudgetItemRequest) async throws -> BudgetItemResponse { fatalError() }
-    func resumeBudgetItem(id: Int64, _ request: ResumeBudgetItemRequest) async throws -> BudgetItemResponse { fatalError() }
+    func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
+    func changeBudgetItemValue(id: Int64, _ request: BudgetItemValueChangeRequest) async throws -> BudgetItemResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
+    func suspendBudgetItem(id: Int64, _ request: SuspendBudgetItemRequest) async throws -> BudgetItemResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
+    func resumeBudgetItem(id: Int64, _ request: ResumeBudgetItemRequest) async throws -> BudgetItemResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
     func fetchBudgetItemHistory(id: Int64) async throws -> [BudgetItemHistoryEntryResponse] { [] }
     func deleteBudgetItemSuspension(id: Int64) async throws {}
-    func fetchBudgetItemDueDates(id: Int64, year: Int) async throws -> BudgetItemDueDatesResponse { fatalError() }
+    func fetchBudgetItemDueDates(id: Int64, year: Int) async throws -> BudgetItemDueDatesResponse {
+        fatalError("Unexpected API call: \(#function)")
+    }
     func createCategoryCorrection(_ request: CategoryCorrectionRequest) async throws -> BudgetItemResponse? { nil }
     func exportData() async throws -> Data { Data() }
     func importData(_ payloadData: Data) async throws {}
@@ -236,7 +264,7 @@ final class ClassificationRuleSyncTests: XCTestCase {
                 categoryId: 1,
                 budgetItemId: nil,
                 ignored: false
-            ),
+            )
         ])
 
         var local = CategorizationProfile()
@@ -373,7 +401,8 @@ final class ClassificationRuleSyncTests: XCTestCase {
         XCTAssertEqual(updatedCount, 1)
 
         // If another device already created the IBAN on the server (409), reload and link to it
-        await api.setAccounts([attached!, remoteConflictAccount])
+        let linked = try XCTUnwrap(attached)
+        await api.setAccounts([linked, remoteConflictAccount])
         await api.setConflictNextAccountCreate(true)
         let recovered = try await store.ensureBankAccount(
             iban: "DE89120300000000000077",
@@ -387,8 +416,9 @@ final class ClassificationRuleSyncTests: XCTestCase {
 
 extension ClassificationRuleSyncTests {
     private func remote(_ category: Int64) -> ClassificationRuleResponseDTO {
-        .init(id: 5, bankAccountId: 7, matchType: .merchant, matchValue: "example",
-              amount: nil, currency: nil, categoryId: category, budgetItemId: nil, ignored: false)
+        .init(
+            id: 5, bankAccountId: 7, matchType: .merchant, matchValue: "example",
+            amount: nil, currency: nil, categoryId: category, budgetItemId: nil, ignored: false)
     }
 
     func testOtherDeviceEditAndDeletionSurviveRepeatedSync() async throws {
@@ -424,8 +454,11 @@ extension ClassificationRuleSyncTests {
 
     func testForeignCurrencyAmountDoesNotBecomeEuroRule() async {
         let api = MockClassificationSyncAPI()
-        await api.setRemoteRules([.init(id: 1, bankAccountId: 7, matchType: .merchantAmount, matchValue: "example",
-                                        amount: -10, currency: "USD", categoryId: nil, budgetItemId: nil, ignored: true)])
+        await api.setRemoteRules([
+            .init(
+                id: 1, bankAccountId: 7, matchType: .merchantAmount, matchValue: "example",
+                amount: -10, currency: "USD", categoryId: nil, budgetItemId: nil, ignored: true)
+        ])
         let first = await ClassificationRuleSync.sync(accountId: 7, profile: .init(), api: api, categories: [], budgets: [])
         XCTAssertEqual(first.profile.ruleCount, 0)
         _ = await ClassificationRuleSync.sync(accountId: 7, profile: first.profile, api: api, categories: [], budgets: [])
@@ -439,18 +472,21 @@ extension ClassificationRuleSyncTests {
         let api = MockClassificationSyncAPI()
         let accounts = [
             BankAccountResponse(id: 1, name: "First", ownerId: nil, startDate: nil, endDate: nil, iban: "DE09000000000000000001"),
-            BankAccountResponse(id: 2, name: "Second", ownerId: nil, startDate: nil, endDate: nil, iban: "DE00000000000000000002")
+            BankAccountResponse(id: 2, name: "Second", ownerId: nil, startDate: nil, endDate: nil, iban: "DE00000000000000000002"),
         ]
         await api.setAccounts(accounts)
         let store = BudgetStore(api: api, onUnauthorized: {})
         await store.loadReferenceData()
-        XCTAssertEqual(ClassificationRuleSync.resolveBankAccountId(
-            ledgerIBAN: accounts[0].iban, destination: .bankAccount(2), accounts: accounts), 1)
-        XCTAssertNil(ClassificationRuleSync.resolveBankAccountId(
-            ledgerIBAN: "DE00000000000000000003", destination: .bankAccount(2), accounts: accounts))
+        XCTAssertEqual(
+            ClassificationRuleSync.resolveBankAccountId(
+                ledgerIBAN: accounts[0].iban, destination: .bankAccount(2), accounts: accounts), 1)
+        XCTAssertNil(
+            ClassificationRuleSync.resolveBankAccountId(
+                ledgerIBAN: "DE00000000000000000003", destination: .bankAccount(2), accounts: accounts))
         do {
-            _ = try await store.ensureBankAccount(iban: "DE00000000000000000003", destination: .bankAccount(2),
-                                                  preferredName: nil, startDate: "2026-01-01")
+            _ = try await store.ensureBankAccount(
+                iban: "DE00000000000000000003", destination: .bankAccount(2),
+                preferredName: nil, startDate: "2026-01-01")
             XCTFail("Conflicting IBAN was accepted")
         } catch DKBStatement.Failure.account {}
         let writes = await api.updatedAccounts
@@ -463,10 +499,11 @@ extension ClassificationRuleSyncTests {
         profile.businessTypeRules["shop"] = .category(id: 2, name: "Income")
         let catalog: [Int64: CategoryResponse] = [
             1: .init(id: 1, name: "Expense", type: .expense, rank: 1),
-            2: .init(id: 2, name: "Income", type: .income, rank: 2)
+            2: .init(id: 2, name: "Income", type: .income, rank: 2),
         ]
         func resolve(_ cents: Int64) -> CategoryAssignment? {
-            TransactionCategorizer.resolve(key: "test", merchant: "Example",
+            TransactionCategorizer.resolve(
+                key: "test", merchant: "Example",
                 booking: DKBBooking(date: "2026-01-01", details: "Example", cents: cents),
                 businessType: "Shop", profile: profile, categories: catalog)?.assignment
         }
@@ -505,9 +542,11 @@ extension ClassificationRuleSyncTests {
         let file = dir.appendingPathComponent("ledger")
         var profile = CategorizationProfile()
         profile.destination = .person(3)
-        let draft = DKBLedger(iban: "DE09000000000000000001", bookings: [
-            DKBBooking(date: "2026-03-01", details: "Example", cents: -100).identified()
-        ])
+        let draft = DKBLedger(
+            iban: "DE09000000000000000001",
+            bookings: [
+                DKBBooking(date: "2026-03-01", details: "Example", cents: -100).identified()
+            ])
         _ = try DKBLedger.saveImport(nil, draft: draft, profile: profile, name: "Example", file: file)
         let restored = try XCTUnwrap(DKBLedger.load(file))
         XCTAssertEqual(restored.profile?.pendingBankAccountLink, true)

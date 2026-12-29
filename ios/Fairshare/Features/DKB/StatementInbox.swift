@@ -50,10 +50,12 @@ enum StatementInbox {
     }
 
     private static func query(_ account: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrAccessGroup as String: "DH7FZN68LB.online.schoenfeld.fairshare.statement-inbox",
-         kSecAttrService as String: "statement-import.v1",
-         kSecAttrAccount as String: account]
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccessGroup as String: "DH7FZN68LB.online.schoenfeld.fairshare.statement-inbox",
+            kSecAttrService as String: "statement-import.v1",
+            kSecAttrAccount as String: account,
+        ]
     }
 
     private static func read(_ account: String) throws -> Data? {
