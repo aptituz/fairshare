@@ -386,10 +386,24 @@ final class BudgetStore {
         }
     }
 
-    func deleteBudgetItem(id: Int64) async throws {
-        try await performBudgetItemMutation {
-            try await api.deleteBudgetItem(id: id)
+    var statementScope: String?
+    enum DeletionConflict: Error { case assigned }
+
+    func deleteBudgetItem(id: Int64, unassign: Bool = false) async throws {
+        let library = statementScope.map {
+            StatementLibrary(root: URL.applicationSupportDirectory.appending(path: "DKB"), scope: $0)
         }
+        if !unassign, try library?.detachBudgetItem(id, commit: false) == true {
+            throw DeletionConflict.assigned
+        }
+        try await performBudgetItemMutation {
+            do {
+                try await api.deleteBudgetItem(id: id, unassign: unassign)
+            } catch APIError.budgetItemAssigned where !unassign {
+                throw DeletionConflict.assigned
+            }
+        }
+        if unassign { _ = try library?.detachBudgetItem(id, commit: true) }
     }
 
     func changeBudgetItemValue(

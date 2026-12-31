@@ -31,6 +31,7 @@ struct DataEntryView: View {
     @State private var selectedScope: DataEntryScope = .shared
     @State private var expenseYearlySummary: YearlyExpenseSummaryResponse?
     @State private var activeSheet: ActiveSheet?
+    @State private var linkedDeletion: Int64?
     @State private var itemPendingDeletion: BudgetItemResponse?
     @State private var actionError: String?
 
@@ -194,7 +195,7 @@ struct DataEntryView: View {
             sheetView(for: sheet)
         }
         .confirmationDialog(
-            "Transaktion wirklich löschen?",
+            "Budgetposten wirklich löschen?",
             isPresented: Binding(
                 get: { itemPendingDeletion != nil },
                 set: { if !$0 { itemPendingDeletion = nil } }
@@ -210,6 +211,17 @@ struct DataEntryView: View {
             Button("Abbrechen", role: .cancel) {
                 itemPendingDeletion = nil
             }
+        }
+        .alert("Zuordnungen aufheben?", isPresented: Binding(
+            get: { linkedDeletion != nil },
+            set: { if !$0 { linkedDeletion = nil } }
+        ), presenting: linkedDeletion) { target in
+            Button("Aufheben und Posten löschen", role: .destructive) {
+                Task { await deleteItem(id: target, unassign: true) }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { _ in
+            Text("Diesem Budgetposten sind Umsätze oder Regeln zugeordnet. Die Umsätze bleiben erhalten. Ihre Zuordnung wird aufgehoben und die zugehörigen Regeln werden auch auf dem Server gelöscht.")
         }
     }
 
@@ -500,11 +512,13 @@ struct DataEntryView: View {
         }
     }
 
-    private func deleteItem(id: Int64) async {
+    private func deleteItem(id: Int64, unassign: Bool = false) async {
         actionError = nil
         do {
-            try await store.deleteBudgetItem(id: id)
+            try await store.deleteBudgetItem(id: id, unassign: unassign)
             await loadExpenseYearlySummary()
+        } catch BudgetStore.DeletionConflict.assigned {
+            linkedDeletion = id
         } catch {
             actionError = error.localizedDescription
         }

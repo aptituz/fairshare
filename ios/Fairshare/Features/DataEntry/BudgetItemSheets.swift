@@ -727,6 +727,7 @@ struct BudgetItemHistorySheet: View {
     @State private var entries: [BudgetItemHistoryEntryResponse] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var linkedDeletion: BudgetItemHistoryEntryResponse?
     @State private var entryPendingDeletion: BudgetItemHistoryEntryResponse?
 
     private var sortedEntries: [BudgetItemHistoryEntryResponse] {
@@ -825,6 +826,17 @@ struct BudgetItemHistorySheet: View {
                     entryPendingDeletion = nil
                 }
             }
+            .alert("Zuordnungen aufheben?", isPresented: Binding(
+                get: { linkedDeletion != nil },
+                set: { if !$0 { linkedDeletion = nil } }
+            ), presenting: linkedDeletion) { target in
+                Button("Aufheben und Posten löschen", role: .destructive) {
+                    Task { await deleteEntry(target, unassign: true) }
+                }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { _ in
+                Text("Diesem Budgetposten sind Umsätze oder Regeln zugeordnet. Die Umsätze bleiben erhalten. Ihre Zuordnung wird aufgehoben und die zugehörigen Regeln werden auch auf dem Server gelöscht.")
+            }
             .task {
                 await loadHistory()
             }
@@ -850,14 +862,16 @@ struct BudgetItemHistorySheet: View {
         }
     }
 
-    private func deleteEntry(_ entry: BudgetItemHistoryEntryResponse) async {
+    private func deleteEntry(_ entry: BudgetItemHistoryEntryResponse, unassign: Bool = false) async {
         do {
             if entry.isSuspension, let suspensionId = entry.suspensionId {
                 try await store.deleteBudgetItemSuspension(id: suspensionId)
             } else if let id = entry.id {
-                try await store.deleteBudgetItem(id: id)
+                try await store.deleteBudgetItem(id: id, unassign: unassign)
             }
             await loadHistory()
+        } catch BudgetStore.DeletionConflict.assigned {
+            linkedDeletion = entry
         } catch {
             errorMessage = error.localizedDescription
         }

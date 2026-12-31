@@ -61,10 +61,14 @@ export const bankAccountsHeaders = () =>
 export const bankAccountsEndpoint = () =>
   bankAccountsSupported.value ? bankAccountsPath : "/api/savings-accounts";
 
-const readErrorMessage = async (response, path, method) => {
+const readRequestError = async (response, path, method) => {
   const text = await response.text();
   const requestId = response.headers.get("X-Request-ID");
-  return `${text || `Request failed with ${response.status}`} (${method} ${path.split("?")[0]}${requestId ? `; request ID: ${requestId}` : ""})`;
+  let details;
+  try { details = JSON.parse(text); } catch { /* Plain-text error. */ }
+  const error = new Error(`${details?.message || text || `Request failed with ${response.status}`} (${method} ${path.split("?")[0]}${requestId ? `; request ID: ${requestId}` : ""})`);
+  error.code = details?.code;
+  return error;
 };
 
 // Do not include credentials, bodies or query parameters in diagnostics.
@@ -161,7 +165,7 @@ export const requestJson = async (path, options = {}, allowRefreshRetry = true) 
   }
 
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, path, fetchOptions.method || "GET"));
+    throw await readRequestError(response, path, fetchOptions.method || "GET");
   }
   if (isMe) {
     const advertised = hasCapabilityToken(

@@ -221,7 +221,7 @@ actor StubFairshareAPI: FairshareAPIProviding {
         )
     }
 
-    func deleteBudgetItem(id: Int64) async throws {}
+    func deleteBudgetItem(id: Int64, unassign: Bool) async throws {}
 
     func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse {
         BudgetItemResponse(

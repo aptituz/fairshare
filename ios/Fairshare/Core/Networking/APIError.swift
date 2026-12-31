@@ -4,6 +4,7 @@
 import Foundation
 
 enum APIError: LocalizedError, Equatable, Sendable {
+    case budgetItemAssigned
     case invalidURL
     case networkError(String)
     case decodingError(String)
@@ -18,6 +19,8 @@ enum APIError: LocalizedError, Equatable, Sendable {
 
     var errorDescription: String? {
         switch self {
+        case .budgetItemAssigned:
+            return "Diesem Budgetposten sind Umsätze oder Regeln zugeordnet."
         case .invalidURL:
             return "Ungültige Server-Adresse."
         case let .networkError(description):

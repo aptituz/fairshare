@@ -353,6 +353,28 @@ final class FairshareAPIClientTests: XCTestCase {
         XCTAssertEqual(transport.clearedCookieURLs, [baseURL])
     }
 
+    func testUnassignOnlyAfterExplicitConfirmation() async throws {
+        let client = FairshareAPIClient(
+            baseURL: try defaultBaseURL(),
+            transport: MockHTTPTransport { request in
+                XCTAssertEqual(request.httpMethod, "DELETE")
+                if let query = request.url?.query {
+                    XCTAssertEqual(query, "unassign=true")
+                    return (Data(), try makeTestResponse(for: request, statusCode: 204))
+                }
+                let body = Data(#"{"code":"BUDGET_ITEM_ASSIGNED"}"#.utf8)
+                return (body, try makeTestResponse(for: request, statusCode: 409))
+            },
+            tokenStore: InMemoryTokenStore(),
+            refreshCookieStore: InMemoryRefreshCookieStore()
+        )
+        do {
+            try await client.deleteBudgetItem(id: 7, unassign: false)
+            XCTFail("Expected a confirmation request")
+        } catch APIError.budgetItemAssigned {}
+        try await client.deleteBudgetItem(id: 7, unassign: true)
+    }
+
     func testExtractsBackendErrorMessageAndRequestID() async throws {
         let baseURL = try defaultBaseURL()
         let tokenStore = InMemoryTokenStore()
