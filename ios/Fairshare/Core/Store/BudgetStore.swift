@@ -390,6 +390,12 @@ final class BudgetStore {
         }
     }
 
+    func moveBudgetItem(id: Int64, personId: Int64?) async throws {
+        try await performBudgetItemMutation {
+            try await api.moveBudgetItem(id: id, personId: personId)
+        }
+    }
+
     func deleteBudgetItem(id: Int64) async throws {
         try await performBudgetItemMutation {
             try await api.deleteBudgetItem(id: id)

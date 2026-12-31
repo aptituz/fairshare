@@ -211,6 +211,22 @@ class BudgetItemService(
         return saved.toResponse()
     }
 
+    fun move(
+        id: Long,
+        personId: Long?,
+    ) {
+        val item =
+            budgetItemRepository.findById(id).orElseThrow {
+                NotFoundException("Budget item $id not found")
+            }
+        item.person =
+            personId?.let {
+                personRepository.findById(it).orElseThrow {
+                    NotFoundException("Person $it not found")
+                }
+            }
+    }
+
     fun update(
         id: Long,
         request: UpdateBudgetItemRequest,

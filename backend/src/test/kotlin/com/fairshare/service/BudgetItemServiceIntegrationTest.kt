@@ -5,6 +5,7 @@
 
 package com.fairshare.service
 
+import com.fairshare.dto.CreateBudgetItemRequest
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemType
 import com.fairshare.model.Category
@@ -37,6 +38,32 @@ class BudgetItemServiceIntegrationTest(
     @Autowired private val categoryRepository: CategoryRepository,
     @Autowired private val personRepository: PersonRepository,
 ) {
+    @Test
+    fun `items move between shared and personal monthly lists without duplication`() {
+        val person = personRepository.save(Person(name = "Test", username = "move-test"))
+        try {
+            for (type in BudgetItemType.entries) {
+                val start = LocalDate.of(2026, 1, 1)
+                val amount = BigDecimal("25.00")
+                val item = service.create(CreateBudgetItemRequest("Example", amount, type, null, startDate = start))
+                val id = requireNotNull(item.id)
+                try {
+                    service.move(id, person.id)
+                    assertEquals(emptyList<Long>(), service.list(type, "2026-01", shared = true).map { it.id })
+                    assertEquals(id, service.list(type, "2026-01", person.id).single().id)
+
+                    service.move(id, null)
+                    assertEquals(emptyList<Long>(), service.list(type, "2026-01", person.id).map { it.id })
+                    assertEquals(item.copy(amount = amount), service.list(type, "2026-01", shared = true).single())
+                } finally {
+                    itemRepository.deleteById(id)
+                }
+            }
+        } finally {
+            personRepository.deleteById(person.id!!)
+        }
+    }
+
     @Test
     fun `all list filters map lazy associations without a caller transaction`() {
         val category = categoryRepository.save(Category(name = "Rent", type = BudgetItemType.EXPENSE, rank = 1))

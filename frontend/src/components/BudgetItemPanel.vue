@@ -72,6 +72,12 @@ SPDX-License-Identifier: GPL-3.0-only
                           Bearbeiten
                         </v-list-item-title>
                       </v-list-item>
+                      <v-list-item v-if="budgetItem.personId != null || persons.length" @click="moveTarget = budgetItem">
+                        <v-list-item-title class="d-flex align-center ga-2">
+                          <v-icon icon="mdi-wallet-outline" size="small" />
+                          Budget neu zuweisen
+                        </v-list-item-title>
+                      </v-list-item>
                       <v-list-item @click="openChangeDialog(budgetItem)">
                         <v-list-item-title class="d-flex align-center ga-2">
                           <v-icon icon="mdi-swap-horizontal" size="small" />
@@ -153,6 +159,12 @@ SPDX-License-Identifier: GPL-3.0-only
                     <v-list-item-title class="d-flex align-center ga-2">
                       <v-icon icon="mdi-pencil" size="small" />
                       Bearbeiten
+                    </v-list-item-title>
+                  </v-list-item>
+                  <v-list-item v-if="budgetItem.personId != null || persons.length" @click="moveTarget = budgetItem">
+                    <v-list-item-title class="d-flex align-center ga-2">
+                      <v-icon icon="mdi-wallet-outline" size="small" />
+                      Budget neu zuweisen
                     </v-list-item-title>
                   </v-list-item>
                   <v-list-item @click="openChangeDialog(budgetItem)">
@@ -666,6 +678,20 @@ SPDX-License-Identifier: GPL-3.0-only
         </v-card-actions>
       </v-card>
     </v-dialog>
+    <v-dialog :model-value="!!moveTarget" :persistent="moving" max-width="420" @update:model-value="moveTarget = null">
+      <v-card v-if="moveTarget" title="Budget neu zuweisen" :subtitle="moveTarget.name">
+        <v-list :disabled="moving">
+          <v-list-item v-if="moveTarget.personId != null" title="Gemeinsam" @click="moveTo(null)" />
+          <template v-for="person in persons" :key="person.id">
+            <v-list-item v-if="person.id !== moveTarget.personId" :title="person.name" @click="moveTo(person.id)" />
+          </template>
+        </v-list>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="moving" @click="moveTarget = null">Abbrechen</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <v-dialog v-model="confirmOverrideOpen" max-width="420">
       <v-card>
         <v-card-title>Betrag aendern</v-card-title>
@@ -715,6 +741,7 @@ const props = defineProps({
   formatCurrency: { type: Function, required: true },
   categoryPathLabel: { type: Function, required: true },
   onCreateBudgetItem: { type: Function, required: true },
+  onMoveBudgetItem: { type: Function, required: true },
   onUpdateBudgetItem: { type: Function, required: true },
   onDeleteBudgetItem: { type: Function, required: true },
   onOverrideBudgetItemForMonth: { type: Function, required: true },
@@ -1459,6 +1486,19 @@ const submitResume = async () => {
     resumeDialogOpen.value = false;
     resumeItemId.value = null;
     resumeStartMonth.value = props.summaryMonth;
+  }
+};
+
+const moveTarget = ref(null);
+const moving = ref(false);
+const moveTo = async (personId) => {
+  if (moving.value || !moveTarget.value) return;
+  moving.value = true;
+  try {
+    await props.onMoveBudgetItem(moveTarget.value.id, personId);
+    moveTarget.value = null;
+  } finally {
+    moving.value = false;
   }
 };
 

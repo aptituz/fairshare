@@ -177,6 +177,7 @@ private actor MockClassificationSyncAPI: FairshareAPIProviding {
     func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse {
         fatalError("Unexpected API call: \(#function)")
     }
+    func moveBudgetItem(id: Int64, personId: Int64?) async throws { fatalError("Unexpected move") }
     func deleteBudgetItem(id: Int64) async throws {}
     func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse {
         fatalError("Unexpected API call: \(#function)")
