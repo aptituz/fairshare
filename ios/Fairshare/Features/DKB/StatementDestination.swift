@@ -116,14 +116,35 @@ struct StatementLibrary {
         let destination: StatementDestination
     }
 
-    func sources() throws -> [Source] {
+    func ledgers(months: Set<String>) async throws -> [DKBLedger] {
+        let urls = try ledgerFiles() + [original]
+        return try urls.compactMap { url in
+            try Task.checkCancellation()
+            guard var ledger = try DKBLedger.load(url) else { return nil }
+            ledger.bookings.removeAll { !months.contains(String($0.date.prefix(7))) }
+            guard !ledger.bookings.isEmpty else { return nil }
+            if ledger.profile == nil { ledger.profile = try CategorizationProfile.load(rules(url)) }
+            ledger.profile?.migrateMerchantNames()
+            for index in ledger.bookings.indices {
+                ledger.bookings[index].readStatementIdentifiers(excluding: ledger.iban)
+            }
+            return ledger
+        }
+    }
+
+    func ledgerFiles() throws -> [URL] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
         let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-        return try files.sorted { $0.path < $1.path }.compactMap { url in
+        return files.sorted { $0.path < $1.path }.filter { url in
             let name = url.lastPathComponent
-            guard name.hasPrefix(scope + "-"), name.hasSuffix(".json"),
-                name.dropFirst(scope.count + 1).dropLast(5).wholeMatch(of: #/[a-f0-9]{64}/#) != nil,
-                let ledger = try DKBLedger.load(url)
+            return name.hasPrefix(scope + "-") && name.hasSuffix(".json")
+                && name.dropFirst(scope.count + 1).dropLast(5).wholeMatch(of: #/[a-f0-9]{64}/#) != nil
+        }
+    }
+
+    func sources() throws -> [Source] {
+        try ledgerFiles().compactMap { url in
+            guard let ledger = try DKBLedger.load(url)
             else { return nil }
             return Source(id: url, label: ledger.accountLabel, destination: ledger.profile?.destination ?? .shared)
         }

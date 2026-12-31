@@ -20,6 +20,7 @@ enum OverviewAmountHighlight: Equatable, Sendable {
 }
 
 struct OverviewIncomeRow: Identifiable, Equatable, Sendable {
+    let budgetItemId: Int64?
     let id: String
     let name: String
     let amount: Decimal
@@ -27,6 +28,7 @@ struct OverviewIncomeRow: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewIncomePersonGroup: Identifiable, Equatable, Sendable {
+    let personId: Int64?
     let id: String
     let name: String
     let items: [OverviewIncomeRow]
@@ -34,15 +36,18 @@ struct OverviewIncomePersonGroup: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewExpenseRow: Identifiable, Equatable, Sendable {
+    let budgetItemId: Int64?
     let id: String
     let name: String
     let amount: Decimal
     let isOneTime: Bool
+    let frequency: BudgetFrequency
     let isDue: Bool
     let highlight: OverviewAmountHighlight
 }
 
 struct OverviewExpenseCategoryGroup: Identifiable, Equatable, Sendable {
+    let categoryId: Int64?
     let id: String
     let name: String
     let rank: Int
@@ -52,6 +57,7 @@ struct OverviewExpenseCategoryGroup: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewExpensePersonGroup: Identifiable, Equatable, Sendable {
+    let personId: Int64?
     let id: String
     let name: String
     let categories: [OverviewExpenseCategoryGroup]
@@ -59,16 +65,16 @@ struct OverviewExpensePersonGroup: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewDueExpenseRow: Identifiable, Equatable, Sendable {
+    let budgetItemId: Int64?
     let id: String
     let name: String
-    let personName: String
     let categoryName: String
     let frequency: BudgetFrequency
     let amount: Decimal
     let highlight: OverviewAmountHighlight
 
     var subtitle: String {
-        var parts = [personName]
+        var parts: [String] = []
         if !categoryName.isEmpty {
             parts.append(categoryName)
         }
@@ -79,9 +85,17 @@ struct OverviewDueExpenseRow: Identifiable, Equatable, Sendable {
     }
 }
 
-struct OverviewDueExpensesSummary: Equatable, Sendable {
+struct OverviewDuePersonGroup: Identifiable, Equatable, Sendable {
+    let id: Int64?
+    let name: String
     let items: [OverviewDueExpenseRow]
-    let total: Decimal
+    var total: Decimal { items.reduce(0) { $0 + $1.amount } }
+}
+
+struct OverviewDueExpensesSummary: Equatable, Sendable {
+    let groups: [OverviewDuePersonGroup]
+    var items: [OverviewDueExpenseRow] { groups.flatMap(\.items) }
+    var total: Decimal { groups.reduce(0) { $0 + $1.total } }
 }
 
 enum OverviewGrouping {
@@ -91,6 +105,7 @@ enum OverviewGrouping {
         summary.incomeGroups.map { group in
             let rows = group.items.enumerated().map { index, item in
                 OverviewIncomeRow(
+                    budgetItemId: item.budgetItemId,
                     id: "\(item.budgetItemId.map(String.init) ?? "item")-\(index)-\(item.name)",
                     name: item.name,
                     amount: item.monthlyAmount,
@@ -98,6 +113,7 @@ enum OverviewGrouping {
                 )
             }
             return OverviewIncomePersonGroup(
+                personId: group.personId,
                 id: group.personName,
                 name: group.personName,
                 items: rows,
@@ -113,10 +129,12 @@ enum OverviewGrouping {
                 let rows = category.items.enumerated().map { index, item in
                     let isSpecial = item.frequency == .oneTime || item.isDue
                     return OverviewExpenseRow(
+                        budgetItemId: item.budgetItemId,
                         id: "\(item.budgetItemId.map(String.init) ?? "item")-\(item.isDue)-\(index)-\(item.name)",
                         name: item.name,
                         amount: item.monthlyAmount,
                         isOneTime: item.frequency == .oneTime,
+                        frequency: item.frequency,
                         isDue: item.isDue,
                         highlight: isSpecial ? OverviewAmountHighlight.forAmount(item.monthlyAmount) : .none
                     )
@@ -127,6 +145,7 @@ enum OverviewGrouping {
                     : .none
 
                 return OverviewExpenseCategoryGroup(
+                    categoryId: category.categoryId,
                     id: "\(group.personName)-\(categoryKey)",
                     name: category.categoryName,
                     rank: category.rank,
@@ -137,6 +156,7 @@ enum OverviewGrouping {
             }
 
             return OverviewExpensePersonGroup(
+                personId: group.personId,
                 id: group.personName,
                 name: group.personName,
                 categories: categories,
@@ -145,61 +165,35 @@ enum OverviewGrouping {
         }
     }
 
-    private struct NormalizedDueItem {
-        let item: ExpenseItemSummary
-        let name: String
-        let personName: String
-        let categoryName: String
-    }
-
-    static func dueExpenses(from summary: MonthlySummaryResponse) -> OverviewDueExpensesSummary {
-        var normalizedItems: [NormalizedDueItem] = []
-
-        for group in summary.expenseGroups {
-            let personName = group.personName.isEmpty ? sharedGroupName : group.personName
-            for category in group.categories {
-                let trimmedCategory = category.categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
-                let categoryName = trimmedCategory == "Uncategorized" ? "" : trimmedCategory
-                for item in category.items where item.isDue {
-                    normalizedItems.append(
-                        NormalizedDueItem(
-                            item: item,
-                            name: normalizedDueItemName(item.name),
-                            personName: personName,
-                            categoryName: categoryName
-                        )
-                    )
+    static func dueExpenses(from summary: MonthlySummaryResponse, personId: Int64?) -> OverviewDueExpensesSummary {
+        let visible = summary.expenseGroups.filter { $0.personId == nil || $0.personId == personId }
+        let groups = Dictionary(grouping: visible, by: \.personId)
+        let owners: [Int64?] = [nil] + (personId.map { [$0] } ?? [])
+        return OverviewDueExpensesSummary(
+            groups: owners.compactMap { owner in
+                guard let entries = groups[owner] else { return nil }
+                var rows: [OverviewDueExpenseRow] = []
+                for category in entries.flatMap(\.categories) {
+                    let categoryName = category.categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    for item in category.items where item.isDue {
+                        let name = normalizedDueItemName(item.name)
+                        rows.append(
+                            OverviewDueExpenseRow(
+                                budgetItemId: item.budgetItemId,
+                                id: "\(item.budgetItemId.map(String.init) ?? "item")-\(rows.count)-\(name)",
+                                name: name,
+                                categoryName: categoryName == "Uncategorized" ? "" : categoryName,
+                                frequency: item.frequency,
+                                amount: item.monthlyAmount,
+                                highlight: OverviewAmountHighlight.forAmount(item.monthlyAmount)
+                            ))
+                    }
                 }
-            }
-        }
-
-        let sortedItems = normalizedItems.sorted { lhs, rhs in
-            let lhsIsShared = lhs.personName == sharedGroupName
-            let rhsIsShared = rhs.personName == sharedGroupName
-            if lhsIsShared != rhsIsShared {
-                return lhsIsShared
-            }
-            let personOrder = lhs.personName.localizedStandardCompare(rhs.personName)
-            if personOrder != .orderedSame {
-                return personOrder == .orderedAscending
-            }
-            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-        }
-
-        let rows = sortedItems.enumerated().map { index, entry in
-            OverviewDueExpenseRow(
-                id: "\(entry.item.budgetItemId.map(String.init) ?? "item")-\(index)-\(entry.name)",
-                name: entry.name,
-                personName: entry.personName,
-                categoryName: entry.categoryName,
-                frequency: entry.item.frequency,
-                amount: entry.item.monthlyAmount,
-                highlight: OverviewAmountHighlight.forAmount(entry.item.monthlyAmount)
-            )
-        }
-
-        let total = rows.reduce(Decimal.zero) { $0 + $1.amount }
-        return OverviewDueExpensesSummary(items: rows, total: total)
+                guard !rows.isEmpty else { return nil }
+                rows.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                let name = owner == nil ? sharedGroupName : entries.first?.personName ?? ""
+                return OverviewDuePersonGroup(id: owner, name: name.isEmpty ? "Ich" : name, items: rows)
+            })
     }
 
     private static func normalizedDueItemName(_ rawName: String) -> String {
