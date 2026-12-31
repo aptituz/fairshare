@@ -41,7 +41,7 @@ struct MainNavigationView: View {
     private var tabNavigation: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                OverviewView(store: budgetStore, onOpenAccount: openAccount)
+                OverviewView(store: budgetStore, username: authStore.currentUser?.username, onOpenAccount: openAccount)
             }
             .tabItem {
                 Label(CompactTab.overview.tabTitle, systemImage: CompactTab.overview.systemImage)
@@ -138,7 +138,7 @@ struct MainNavigationView: View {
     private func sidebarDestinationView(for destination: SidebarDestination) -> some View {
         switch destination {
         case .overview:
-            OverviewView(store: budgetStore, onOpenAccount: openAccount)
+            OverviewView(store: budgetStore, username: authStore.currentUser?.username, onOpenAccount: openAccount)
         case .yearlyOverview:
             YearlyOverviewView(store: budgetStore, onOpenAccount: openAccount)
         case .wealth:
