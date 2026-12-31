@@ -129,6 +129,7 @@ struct RootView: View {
             await authStore.bootstrap()
         }
         .onChange(of: importScope, initial: true) { _, scope in
+            budgetStore.statementScope = scope
             guard authStore.phase != .checkingSession else { return }
             try? StatementInbox.activate(scope)
             if scope == nil { showSharedImport = false }

@@ -116,6 +116,30 @@ struct StatementLibrary {
         let destination: StatementDestination
     }
 
+    // Include rules retained after “Nur Umsätze löschen”, even without a ledger.
+    func detachBudgetItem(_ id: Int64, commit: Bool) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: root.path) else { return false }
+        var changed = false
+        for file in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            let name = file.lastPathComponent
+            guard name.hasPrefix(scope), name.hasSuffix(".json") else { continue }
+            let suffix = String(name.dropFirst(scope.count).dropLast(5))
+            guard suffix.wholeMatch(of: #/(-[a-f0-9]{64})?(-categorization)?/#) != nil else { continue }
+            if suffix.hasSuffix("-categorization") {
+                var profile = try CategorizationProfile.load(file)
+                guard profile.detachBudgetItem(id) else { continue }
+                if commit { try profile.save(file) }
+            } else {
+                guard let ledger = try DKBLedger.load(file), var profile = ledger.profile,
+                    profile.detachBudgetItem(id)
+                else { continue }
+                if commit { _ = try DKBLedger.commit(ledger, draft: nil, profile: profile, file: file) }
+            }
+            changed = true
+        }
+        return changed
+    }
+
     func ledgers(months: Set<String>) async throws -> [DKBLedger] {
         let urls = try ledgerFiles() + [original]
         return try urls.compactMap { url in

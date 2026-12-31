@@ -15,6 +15,7 @@ class NotFoundException(
 
 class ConflictException(
     message: String,
+    val code: String? = null,
 ) : ApiException(message)
 
 class BadRequestException(

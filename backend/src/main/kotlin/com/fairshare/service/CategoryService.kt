@@ -26,6 +26,9 @@ class CategoryService(
 
     fun create(request: CreateCategoryRequest): CategoryResponse {
         val name = request.name.trim()
+        if (categoryRepository.existsByNameIgnoreCase(name)) {
+            throw ConflictException("Diese Kategorie existiert bereits.")
+        }
         val nextRank = (categoryRepository.findTopByOrderByRankDesc()?.rank ?: 0) + 1
         val saved = categoryRepository.save(Category(name = name, type = request.type, rank = nextRank))
         return saved.toResponse()
@@ -42,6 +45,9 @@ class CategoryService(
         val name = request.name.trim()
         if (name.isBlank()) {
             throw BadRequestException("Category name cannot be blank")
+        }
+        if (!category.name.equals(name, ignoreCase = true) && categoryRepository.existsByNameIgnoreCase(name)) {
+            throw ConflictException("Diese Kategorie existiert bereits.")
         }
         category.name = name
         return categoryRepository.save(category).toResponse()

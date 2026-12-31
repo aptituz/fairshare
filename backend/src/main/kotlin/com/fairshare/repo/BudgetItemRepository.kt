@@ -8,11 +8,46 @@ package com.fairshare.repo
 import com.fairshare.model.BudgetItem
 import com.fairshare.model.BudgetItemType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.time.LocalDate
 
 interface BudgetItemRepository : JpaRepository<BudgetItem, Long> {
+    @Query(
+        """
+        select count(b) from BudgetItem b
+        where lower(trim(b.name)) = lower(:name) and b.type = :type and b.categoryCorrection = false
+          and (b.person.id = :owner or (b.person is null and :owner is null))
+          and (b.category.id = :category or (b.category is null and :category is null))
+          and (:root is null or coalesce(b.rootBudgetItem.id, b.id) <> :root)
+          and (b.endDate is null or b.endDate >= :start) and (:endDate is null or b.startDate <= :endDate)
+        """,
+    )
+    fun countDuplicates(
+        name: String,
+        type: BudgetItemType,
+        owner: Long?,
+        category: Long?,
+        root: Long?,
+        start: LocalDate,
+        endDate: LocalDate?,
+    ): Long
+
+    @Query(value = "SELECT COUNT(*) FROM bank_transactions WHERE budget_item_id = :id", nativeQuery = true)
+    fun transactionCount(id: Long): Long
+
+    @Query(value = "SELECT COUNT(*) FROM transaction_classification_rules WHERE budget_item_id = :id", nativeQuery = true)
+    fun ruleCount(id: Long): Long
+
+    @Modifying
+    @Query(value = "UPDATE bank_transactions SET budget_item_id = NULL WHERE budget_item_id = :id", nativeQuery = true)
+    fun unassignTransactions(id: Long)
+
+    @Modifying
+    @Query(value = "DELETE FROM transaction_classification_rules WHERE budget_item_id = :id", nativeQuery = true)
+    fun removeRules(id: Long)
+
     fun findByType(type: BudgetItemType): List<BudgetItem>
 
     fun findByPersonId(personId: Long): List<BudgetItem>

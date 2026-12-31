@@ -860,3 +860,41 @@ extension TransactionCategorizerTests {
         XCTAssertNil(row.fairsharePerson(people, accounts: []))
     }
 }
+
+extension TransactionCategorizerTests {
+    func testEditingAndRemovingRulesPreservesManualAssignments() {
+        var profile = CategorizationProfile()
+        let item = CategoryAssignment.budgetItem(id: 12, name: "Test", categoryId: nil, categoryName: nil)
+        profile.bookingOverrides = ["manual": item, "other": .ignored]
+        profile.amountRules = ["key": MerchantAmountRule(merchant: "Example", cents: -100, assignment: .ignored)]
+        profile.setTarget(item, for: .amount("key"))
+        XCTAssertEqual(profile.amountRules?["key"]?.cents, -100)
+        XCTAssertEqual(profile.amountRules?["key"]?.assignment, item)
+        profile.setTarget(nil, for: .amount("key"))
+        XCTAssertEqual(profile.bookingOverrides["manual"], item)
+        XCTAssertEqual(profile.ruleCount, 0)
+        profile.merchantRules["other"] = .ignored
+        profile.counterpartyRules = ["in:test": item]
+        profile.identifierRules = ["ID:test": item]
+        profile.businessTypeRules["test"] = item
+        XCTAssertTrue(profile.detachBudgetItem(12))
+        XCTAssertEqual(profile.bookingOverrides, ["other": .ignored])
+        XCTAssertEqual(profile.ruleCount, 1)
+        XCTAssertFalse(profile.detachBudgetItem(12))
+    }
+
+    func testRetainedRulesAreScopedAndDryRunDoesNotPersist() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = StatementLibrary(root: root, scope: "test")
+        let file = library.rules(library.file(for: "synthetic"))
+        var profile = CategorizationProfile()
+        profile.merchantRules["test"] = .budgetItem(id: 1, name: "Test", categoryId: nil, categoryName: nil)
+        try profile.save(file)
+        XCTAssertFalse(try StatementLibrary(root: root, scope: "other").detachBudgetItem(1, commit: true))
+        XCTAssertTrue(try library.detachBudgetItem(1, commit: false))
+        XCTAssertEqual(try CategorizationProfile.load(file), profile)
+        XCTAssertTrue(try library.detachBudgetItem(1, commit: true))
+        XCTAssertEqual(try CategorizationProfile.load(file).ruleCount, 0)
+    }
+}

@@ -35,7 +35,8 @@ class GlobalExceptionHandler {
         ex: ConflictException,
         request: WebRequest,
     ): ResponseEntity<Any> {
-        val body = mapOf("message" to ex.message)
+        val body = mutableMapOf("message" to ex.message)
+        ex.code?.let { body["code"] = it }
         return ResponseEntity(body, HttpStatus.CONFLICT)
     }
 

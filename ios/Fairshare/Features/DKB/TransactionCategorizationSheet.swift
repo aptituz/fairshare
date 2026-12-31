@@ -721,12 +721,8 @@ struct CategorizationRulesView: View {
                             if let assignment = profile.counterpartyRules?[key] {
                                 let incoming = key.hasPrefix("in:")
                                 let title = (incoming ? "Von " : "An ") + String(key.dropFirst(incoming ? 3 : 4))
-                                ruleRow(title: title, assignment: assignment)
+                                ruleRow(.party(key), title: title, assignment: assignment)
                             }
-                        }
-                        .onDelete { offsets in
-                            for index in offsets { profile.counterpartyRules?.removeValue(forKey: parties[index]) }
-                            onSave()
                         }
                     }
                 }
@@ -736,12 +732,8 @@ struct CategorizationRulesView: View {
                         ForEach(identifiers, id: \.self) { key in
                             if let assignment = profile.identifierRules?[key] {
                                 let label = key.hasPrefix("IBAN:") ? "IBAN" : "Gläubiger-ID"
-                                ruleRow(title: label + " •••• " + key.suffix(6), assignment: assignment)
+                                ruleRow(.identifier(key), title: label + " •••• " + key.suffix(6), assignment: assignment)
                             }
-                        }
-                        .onDelete { offsets in
-                            for index in offsets { profile.identifierRules?.removeValue(forKey: identifiers[index]) }
-                            onSave()
                         }
                     }
                 }
@@ -749,12 +741,9 @@ struct CategorizationRulesView: View {
                     Section("Empfänger oder Absender und Betrag") {
                         ForEach(amountKeys, id: \.self) { key in
                             if let rule = profile.amountRules?[key] {
-                                ruleRow(title: MerchantAmountRule.title(rule.merchant, rule.cents), assignment: rule.assignment)
+                                ruleRow(
+                                    .amount(key), title: MerchantAmountRule.title(rule.merchant, rule.cents), assignment: rule.assignment)
                             }
-                        }
-                        .onDelete { offsets in
-                            for index in offsets { profile.amountRules?.removeValue(forKey: amountKeys[index]) }
-                            onSave()
                         }
                     }
                 }
@@ -763,18 +752,11 @@ struct CategorizationRulesView: View {
                         ForEach(sortedMerchantKeys, id: \.self) { key in
                             if let assignment = profile.merchantRules[key] {
                                 ruleRow(
+                                    .merchant(key),
                                     title: profile.merchantLabels[key] ?? key,
                                     assignment: assignment
                                 )
                             }
-                        }
-                        .onDelete { offsets in
-                            for index in offsets {
-                                let key = sortedMerchantKeys[index]
-                                profile.merchantRules.removeValue(forKey: key)
-                                profile.merchantLabels.removeValue(forKey: key)
-                            }
-                            onSave()
                         }
                     }
                 }
@@ -784,18 +766,11 @@ struct CategorizationRulesView: View {
                         ForEach(sortedTypeKeys, id: \.self) { key in
                             if let assignment = profile.businessTypeRules[key] {
                                 ruleRow(
+                                    .business(key),
                                     title: profile.businessTypeLabels[key] ?? key,
                                     assignment: assignment
                                 )
                             }
-                        }
-                        .onDelete { offsets in
-                            for index in offsets {
-                                let key = sortedTypeKeys[index]
-                                profile.businessTypeRules.removeValue(forKey: key)
-                                profile.businessTypeLabels.removeValue(forKey: key)
-                            }
-                            onSave()
                         }
                     }
                 }
@@ -803,21 +778,117 @@ struct CategorizationRulesView: View {
         }
         .navigationTitle("Regeln")
         .navigationBarTitleDisplayMode(.inline)
+        .alert(
+            "Regel löschen?",
+            isPresented: Binding(
+                get: { swipeDeletion != nil },
+                set: { if !$0 { swipeDeletion = nil } }
+            ), presenting: swipeDeletion
+        ) { rule in
+            Button("Regel löschen", role: .destructive) { update(rule, nil) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { rule in
+            Text("„\(rule.title)“ entfernen? Die Umsätze bleiben erhalten. Andere Regeln können danach greifen.")
+        }
+        .sheet(item: $editing) { rule in
+            NavigationStack {
+                List {
+                    Section {
+                        Text(rule.title)
+                        Text(rule.target.displayName(using: categories, budgetItems: budgetItems))
+                            .foregroundStyle(.secondary)
+                    } header: {
+                        Text("Aktuelle Zuordnung")
+                    }
+                    ForEach(choices(for: rule), id: \.self) { target in
+                        Button {
+                            update(rule, target)
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(target.displayName(using: categories, budgetItems: budgetItems))
+                                if let parent = target.parentCategoryName(using: categories, budgetItems: budgetItems) {
+                                    Text(parent).font(.caption).foregroundStyle(.secondary)
+                                } else if !target.isBudgetItem && !target.isIgnored {
+                                    Text("Kategorie").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    Section {
+                        Button("Regel löschen", role: .destructive) { confirming = true }
+                    } footer: {
+                        Text("Änderungen gelten für bestehende und künftige Treffer. Manuelle Zuordnungen bleiben erhalten.")
+                    }
+                }
+                .navigationTitle("Regel bearbeiten")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Abbrechen") { editing = nil } }
+                .alert("Regel löschen?", isPresented: $confirming) {
+                    Button("Regel löschen", role: .destructive) { update(rule, nil) }
+                    Button("Abbrechen", role: .cancel) {}
+                } message: {
+                    Text("Die Umsätze bleiben erhalten. Andere Regeln können danach greifen.")
+                }
+            }
+        }
     }
 
-    private func ruleRow(title: String, assignment: CategoryAssignment) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
+    private struct Edit: Identifiable {
+        let id = UUID()
+        let key: RuleKey
+        let title: String
+        let target: CategoryAssignment
+    }
+    @State private var editing: Edit?
+    @State private var confirming = false
+    @State private var swipeDeletion: Edit?
+
+    private func update(_ rule: Edit, _ target: CategoryAssignment?) {
+        profile.setTarget(target, for: rule.key)
+        onSave()
+        editing = nil
+    }
+
+    private func choices(for rule: Edit) -> [CategoryAssignment] {
+        let type: BudgetItemType?
+        switch rule.key {
+        case .party(let key): type = key.hasPrefix("in:") ? .income : .expense
+        case .amount(let key): type = (profile.amountRules?[key]?.cents ?? 0) > 0 ? .income : .expense
+        default:
+            switch rule.target {
+            case .category(let id, _): type = categories.first { $0.id == id }?.type
+            case .budgetItem(let id, _, _, _): type = budgetItems.first { $0.stableCategorizationId == id }?.type
+            case .ignored: type = nil
+            }
+        }
+        var result: [CategoryAssignment] = [.ignored]
+        var seen = Set<Int64>()
+        for item in budgetItems where !item.categoryCorrection && (type == nil || type == item.type) {
+            guard let id = item.stableCategorizationId, seen.insert(id).inserted else { continue }
+            let parent = categories.first { $0.id == item.categoryId }?.name
+            result.append(.budgetItem(id: id, name: item.name, categoryId: item.categoryId, categoryName: parent))
+        }
+        for category in categories where type == nil || type == category.type {
+            if let id = category.id { result.append(.category(id: id, name: category.name)) }
+        }
+        return result
+    }
+
+    private func ruleRow(_ key: RuleKey, title: String, assignment: CategoryAssignment) -> some View {
+        Button {
+            editing = Edit(key: key, title: title, target: assignment)
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
                 Text(assignment.displayName(using: categories, budgetItems: budgetItems))
                     .font(.subheadline)
-                    .foregroundStyle(assignment.isIgnored ? .secondary : Color.accentColor)
-                if let parent = assignment.parentCategoryName(using: categories, budgetItems: budgetItems) {
-                    Text(parent)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+                Image(systemName: "pencil").accessibilityLabel("Bearbeiten")
+            }
+        }
+        .swipeActions(allowsFullSwipe: false) {
+            Button("Löschen", role: .destructive) {
+                swipeDeletion = Edit(key: key, title: title, target: assignment)
             }
         }
     }
