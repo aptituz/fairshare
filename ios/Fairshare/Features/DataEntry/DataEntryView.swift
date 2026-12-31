@@ -447,6 +447,22 @@ struct DataEntryView: View {
             Label("Bearbeiten", systemImage: "pencil")
         }
 
+        if let id = item.id, item.personId != nil || !store.persons.isEmpty {
+            Menu {
+                if item.personId != nil {
+                    Button("Gemeinsam") { Task { await moveItem(id: id, personId: nil) } }
+                }
+                ForEach(store.persons) { person in
+                    if let personId = person.id, personId != item.personId {
+                        Button(person.name) { Task { await moveItem(id: id, personId: personId) } }
+                    }
+                }
+            } label: {
+                Label("Budget neu zuweisen", systemImage: "wallet.bifold")
+            }
+            .disabled(store.isSaving)
+        }
+
         Button {
             activeSheet = .changeValue(item)
         } label: {
@@ -558,6 +574,16 @@ struct DataEntryView: View {
         } catch {
             // Non-blocking chart fetch; keep list usable.
             expenseYearlySummary = nil
+        }
+    }
+
+    private func moveItem(id: Int64, personId: Int64?) async {
+        actionError = nil
+        do {
+            try await store.moveBudgetItem(id: id, personId: personId)
+            await loadExpenseYearlySummary()
+        } catch {
+            actionError = error.localizedDescription
         }
     }
 

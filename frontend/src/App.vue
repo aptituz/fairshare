@@ -79,6 +79,7 @@ SPDX-License-Identifier: GPL-3.0-only
       :formatCurrency="formatCurrency"
       :categoryPathLabel="categoryPathLabel"
       :createBudgetItem="createBudgetItem"
+      :moveBudgetItem="moveBudgetItem"
       :updateBudgetItem="updateBudgetItem"
       :deleteBudgetItem="deleteBudgetItem"
       :overrideBudgetItemForMonth="overrideBudgetItemForMonth"
@@ -167,6 +168,7 @@ const {
   fetchBudgetItemDueDates,
   fetchMonthlySummaryForMonth,
   createBudgetItem,
+  moveBudgetItem,
   updateBudgetItem,
   deleteBudgetItem,
   overrideBudgetItemForMonth,

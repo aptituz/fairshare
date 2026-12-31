@@ -62,6 +62,16 @@ class BudgetItemController(
         @RequestBody request: CreateBudgetItemRequest,
     ): BudgetItemResponse = budgetItemService.create(request)
 
+    @PutMapping("/{id}/budget")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Move an item to a personal budget or the shared budget")
+    fun move(
+        @PathVariable id: Long,
+        @Parameter(description = "Destination person ID. Omit for the shared budget.")
+        @RequestParam(required = false)
+        personId: Long?,
+    ) = budgetItemService.move(id, personId)
+
     @PutMapping("/{id}")
     @Operation(summary = "Update a budget item")
     fun update(

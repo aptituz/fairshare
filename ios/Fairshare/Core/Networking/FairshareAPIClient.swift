@@ -76,6 +76,7 @@ protocol FairshareAPIProviding: Sendable {
     ) async throws -> [BudgetItemResponse]
     func createBudgetItem(_ request: CreateBudgetItemRequest) async throws -> BudgetItemResponse
     func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse
+    func moveBudgetItem(id: Int64, personId: Int64?) async throws
     func deleteBudgetItem(id: Int64, unassign: Bool) async throws
     func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse
     func changeBudgetItemValue(id: Int64, _ request: BudgetItemValueChangeRequest) async throws -> BudgetItemResponse
@@ -584,6 +585,14 @@ actor FairshareAPIClient: FairshareAPIProviding {
 
     func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse {
         try await requestJSON(path: "/api/budget-items/\(id)", method: "PUT", body: request)
+    }
+
+    func moveBudgetItem(id: Int64, personId: Int64?) async throws {
+        try await requestEmpty(
+            path: "/api/budget-items/\(id)/budget",
+            method: "PUT",
+            queryItems: personId.map { [URLQueryItem(name: "personId", value: String($0))] }
+        )
     }
 
     func deleteBudgetItem(id: Int64, unassign: Bool) async throws {

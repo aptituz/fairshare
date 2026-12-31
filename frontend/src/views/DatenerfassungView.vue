@@ -29,6 +29,7 @@ SPDX-License-Identifier: GPL-3.0-only
         :formatCurrency="formatCurrency"
         :categoryPathLabel="categoryPathLabel"
         :onCreateBudgetItem="createBudgetItem"
+        :onMoveBudgetItem="moveBudgetItem"
         :onUpdateBudgetItem="updateBudgetItem"
         :onDeleteBudgetItem="deleteBudgetItem"
         :onOverrideBudgetItemForMonth="overrideBudgetItemForMonth"
@@ -65,6 +66,7 @@ const props = defineProps({
   formatCurrency: { type: Function, required: true },
   categoryPathLabel: { type: Function, required: true },
   createBudgetItem: { type: Function, required: true },
+  moveBudgetItem: { type: Function, required: true },
   updateBudgetItem: { type: Function, required: true },
   deleteBudgetItem: { type: Function, required: true },
   overrideBudgetItemForMonth: { type: Function, required: true },

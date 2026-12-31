@@ -216,6 +216,24 @@ class BudgetItemService(
     }
 
     @Transactional(isolation = Isolation.SERIALIZABLE)
+    fun move(
+        id: Long,
+        personId: Long?,
+    ) {
+        val item =
+            budgetItemRepository.findById(id).orElseThrow {
+                NotFoundException("Budget item $id not found")
+            }
+        checkName(item.name, item.type, personId, item.category?.id, item.rootBudgetItem?.id ?: id, item.startDate, item.endDate)
+        item.person =
+            personId?.let {
+                personRepository.findById(it).orElseThrow {
+                    NotFoundException("Person $it not found")
+                }
+            }
+    }
+
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     fun update(
         id: Long,
         request: UpdateBudgetItemRequest,

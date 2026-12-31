@@ -845,6 +845,19 @@ export const useBudgetData = () => {
     }
   };
 
+  const moveBudgetItem = async (id, personId) => {
+    error.value = "";
+    try {
+      const query = personId == null ? "" : `?personId=${personId}`;
+      await request(`/api/budget-items/${id}/budget${query}`, { method: "PUT" });
+      await refreshAfterBudgetItemChange();
+      return true;
+    } catch (err) {
+      error.value = err?.message || "Budget konnte nicht geändert werden.";
+      return false;
+    }
+  };
+
   const deleteBudgetItem = async (id) => {
     error.value = "";
     try {
@@ -944,6 +957,7 @@ export const useBudgetData = () => {
     fetchBudgetItemDueDates,
     fetchMonthlySummaryForMonth,
     createBudgetItem,
+    moveBudgetItem,
     updateBudgetItem,
     deleteBudgetItem,
     overrideBudgetItemForMonth,
