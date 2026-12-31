@@ -12,6 +12,7 @@ struct AmountRow: View {
     var amountColor: Color?
     var useTintForAmount: Bool = false
     var badgeText: String?
+    var deviation: OverviewComparison.Result?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -34,7 +35,7 @@ struct AmountRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(FairshareCurrencyFormatter.format(amount))
+            ComparedAmount(plan: amount, result: deviation)
                 .font(isEmphasized ? .body.weight(.semibold) : .body)
                 .monospacedDigit()
                 .foregroundStyle(resolvedAmountStyle)
@@ -52,5 +53,30 @@ struct AmountRow: View {
             return AnyShapeStyle(.tint)
         }
         return AnyShapeStyle(.primary)
+    }
+}
+
+struct ComparedAmount: View {
+    @Environment(\.colorScheme) private var scheme
+    let plan: Decimal?
+    let result: OverviewComparison.Result?
+
+    var body: some View {
+        if let result, result.hasDeviation {
+            let actual = FairshareCurrencyFormatter.format(result.actual)
+            let sign = result.delta > 0 ? "+" : ""
+            Text(actual)
+                .foregroundStyle(tint(for: result.delta))
+                .accessibilityLabel(
+                    "Ist \(actual), Plan \(FairshareCurrencyFormatter.format(plan)), Abweichung \(sign)\(FairshareCurrencyFormatter.format(result.delta))"
+                )
+        } else {
+            Text(FairshareCurrencyFormatter.format(plan))
+        }
+    }
+
+    private func tint(for delta: Decimal) -> Color {
+        if scheme == .dark { return delta > 0 ? .green : .red }
+        return delta > 0 ? Color(red: 0.02, green: 0.40, blue: 0.22) : Color(red: 0.72, green: 0.10, blue: 0.15)
     }
 }

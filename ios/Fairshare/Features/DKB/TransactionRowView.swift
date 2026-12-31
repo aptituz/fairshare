@@ -376,3 +376,29 @@ private struct TransactionLeadingIcon: View {
         return ("storefront.fill", .accentColor)
     }
 }
+
+struct BookingDisclosureRow: View {
+    let item: CategorizedBooking
+
+    var body: some View {
+        DisclosureGroup {
+            Text(verbatim: item.booking.details)
+                .font(.subheadline)
+                .textSelection(.enabled)
+        } label: {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: TransactionRowFormatting.displayTitle(for: item))
+                    Text(verbatim: TransactionRowFormatting.subtitle(for: item))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(verbatim: TransactionRowFormatting.formattedAmount(cents: item.booking.cents))
+                    .monospacedDigit()
+                    .foregroundStyle(item.booking.cents > 0 ? Color.accentColor : .primary)
+                    .fixedSize()
+            }
+        }
+    }
+}

@@ -183,6 +183,10 @@ final class BudgetStore {
         }
     }
 
+    func overviewBudgetItems(for month: YearMonth) async throws -> [BudgetItemResponse] {
+        try await performRequest { try await api.fetchBudgetItems(type: nil, month: month, personId: nil, shared: nil) }
+    }
+
     func statementBudgetItems(for owner: Int64) async throws -> [BudgetItemResponse] {
         try await performRequest { try await api.fetchBudgetItems(type: nil, month: nil, personId: owner, shared: nil) }
     }
