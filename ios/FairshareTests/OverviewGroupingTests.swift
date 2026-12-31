@@ -276,21 +276,22 @@ final class OverviewGroupingTests: XCTestCase {
             ]
         )
 
-        let result = OverviewGrouping.dueExpenses(from: summary)
+        let result = OverviewGrouping.dueExpenses(from: summary, personId: 1)
+        XCTAssertEqual(result.groups.map(\.name), ["Gemeinsam", "Alex"])
+        XCTAssertEqual(result.items.map(\.name), ["Gewerkschaft", "Versicherung", "KFZ-Steuer"])
+        XCTAssertEqual(result.items.map(\.subtitle), ["Quartalsweise", "Fixkosten · Jährlich", "Auto · Jährlich"])
+        XCTAssertEqual(result.groups.map(\.total), [690, 150])
+        XCTAssertEqual(result.total, 840)
 
-        XCTAssertEqual(result.items.map(\.name), ["Gewerkschaft", "Versicherung", "KFZ-Steuer", "Gutschrift"])
-        XCTAssertEqual(result.items.map(\.personName), ["Gemeinsam", "Gemeinsam", "Alex", "Sam"])
-        XCTAssertEqual(
-            result.items.map(\.subtitle),
-            [
-                "Gemeinsam · Quartalsweise",
-                "Gemeinsam · Fixkosten · Jährlich",
-                "Alex · Auto · Jährlich",
-                "Sam",
-            ]
-        )
-        XCTAssertEqual(result.items.map(\.highlight), [.negative, .negative, .negative, .positive])
-        XCTAssertEqual(result.total, 800)
+        let shared = OverviewGrouping.dueExpenses(from: summary, personId: nil)
+        XCTAssertEqual(shared.groups.map(\.name), ["Gemeinsam"])
+        XCTAssertEqual(shared.total, 690)
+
+        let other = OverviewGrouping.dueExpenses(from: summary, personId: 2)
+        XCTAssertEqual(other.groups.map(\.name), ["Gemeinsam", "Sam"])
+        XCTAssertEqual(other.items.last?.highlight, .positive)
+        XCTAssertEqual(other.groups.map(\.total), [690, -40])
+        XCTAssertEqual(other.total, 650)
     }
 
     func testDueExpensesReturnsEmptyWhenNoneAreDue() {
@@ -324,7 +325,7 @@ final class OverviewGroupingTests: XCTestCase {
             ]
         )
 
-        let result = OverviewGrouping.dueExpenses(from: summary)
+        let result = OverviewGrouping.dueExpenses(from: summary, personId: nil)
 
         XCTAssertTrue(result.items.isEmpty)
         XCTAssertEqual(result.total, .zero)
@@ -368,7 +369,7 @@ final class OverviewGroupingTests: XCTestCase {
             ]
         )
 
-        let result = OverviewGrouping.dueExpenses(from: summary)
+        let result = OverviewGrouping.dueExpenses(from: summary, personId: nil)
 
         XCTAssertEqual(result.items.count, 2)
         XCTAssertNotEqual(result.items[0].id, result.items[1].id)

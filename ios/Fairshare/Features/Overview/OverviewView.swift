@@ -5,6 +5,7 @@ import SwiftUI
 
 struct OverviewView: View {
     @Bindable var store: BudgetStore
+    let username: String?
     let onOpenAccount: () -> Void
 
     @State private var filter: SectionFilter = .all
@@ -187,7 +188,8 @@ struct OverviewView: View {
     }
 
     private func dueExpensesSection(summary: MonthlySummaryResponse) -> some View {
-        let dueExpenses = OverviewGrouping.dueExpenses(from: summary)
+        let personId = store.persons.first { $0.username == username }?.id
+        let dueExpenses = OverviewGrouping.dueExpenses(from: summary, personId: personId)
 
         return Section {
             if dueExpenses.items.isEmpty {
@@ -195,16 +197,25 @@ struct OverviewView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(dueExpenses.items) { item in
+                ForEach(dueExpenses.groups) { group in
+                    Text(group.name).font(.headline)
+                    ForEach(group.items) { item in
+                        AmountRow(
+                            title: item.name,
+                            subtitle: item.subtitle.isEmpty ? nil : item.subtitle,
+                            amount: item.amount,
+                            amountColor: overviewHighlightColor(item.highlight)
+                        )
+                    }
                     AmountRow(
-                        title: item.name,
-                        subtitle: item.subtitle,
-                        amount: item.amount,
-                        amountColor: overviewHighlightColor(item.highlight)
+                        title: "\(group.name) Gesamt",
+                        amount: group.total,
+                        isEmphasized: true,
+                        amountColor: overviewHighlightColor(OverviewAmountHighlight.forAmount(group.total))
                     )
                 }
 
-                if dueExpenses.items.count > 1 {
+                if dueExpenses.groups.count > 1 {
                     AmountRow(
                         title: "Gesamt fällig",
                         amount: dueExpenses.total,
