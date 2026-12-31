@@ -966,7 +966,11 @@ extension DKBBooking {
 }
 
 enum RuleKey: Hashable {
-    case party(String), identifier(String), amount(String), merchant(String), business(String)
+    case party(String)
+    case identifier(String)
+    case amount(String)
+    case merchant(String)
+    case business(String)
 }
 
 extension CategorizationProfile {

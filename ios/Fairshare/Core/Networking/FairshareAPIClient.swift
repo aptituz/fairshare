@@ -854,7 +854,8 @@ actor FairshareAPIClient: FairshareAPIProviding {
         guard (200...299).contains(response.statusCode) else {
             if response.statusCode == 409,
                 let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                body["code"] as? String == "BUDGET_ITEM_ASSIGNED" {
+                body["code"] as? String == "BUDGET_ITEM_ASSIGNED"
+            {
                 throw APIError.budgetItemAssigned
             }
             throw APIError.httpError(

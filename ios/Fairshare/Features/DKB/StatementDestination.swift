@@ -131,7 +131,8 @@ struct StatementLibrary {
                 if commit { try profile.save(file) }
             } else {
                 guard let ledger = try DKBLedger.load(file), var profile = ledger.profile,
-                    profile.detachBudgetItem(id) else { continue }
+                    profile.detachBudgetItem(id)
+                else { continue }
                 if commit { _ = try DKBLedger.commit(ledger, draft: nil, profile: profile, file: file) }
             }
             changed = true

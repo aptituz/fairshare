@@ -212,16 +212,21 @@ struct DataEntryView: View {
                 itemPendingDeletion = nil
             }
         }
-        .alert("Zuordnungen aufheben?", isPresented: Binding(
-            get: { linkedDeletion != nil },
-            set: { if !$0 { linkedDeletion = nil } }
-        ), presenting: linkedDeletion) { target in
+        .alert(
+            "Zuordnungen aufheben?",
+            isPresented: Binding(
+                get: { linkedDeletion != nil },
+                set: { if !$0 { linkedDeletion = nil } }
+            ), presenting: linkedDeletion
+        ) { target in
             Button("Aufheben und Posten löschen", role: .destructive) {
                 Task { await deleteItem(id: target, unassign: true) }
             }
             Button("Abbrechen", role: .cancel) {}
         } message: { _ in
-            Text("Diesem Budgetposten sind Umsätze oder Regeln zugeordnet. Die Umsätze bleiben erhalten. Ihre Zuordnung wird aufgehoben und die zugehörigen Regeln werden auch auf dem Server gelöscht.")
+            Text(
+                "Diesem Budgetposten sind Umsätze oder Regeln zugeordnet. Die Umsätze bleiben erhalten. Ihre Zuordnung wird aufgehoben und die zugehörigen Regeln werden auch auf dem Server gelöscht."
+            )
         }
     }
 

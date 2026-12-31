@@ -741,7 +741,8 @@ struct CategorizationRulesView: View {
                     Section("Empfänger oder Absender und Betrag") {
                         ForEach(amountKeys, id: \.self) { key in
                             if let rule = profile.amountRules?[key] {
-                                ruleRow(.amount(key), title: MerchantAmountRule.title(rule.merchant, rule.cents), assignment: rule.assignment)
+                                ruleRow(
+                                    .amount(key), title: MerchantAmountRule.title(rule.merchant, rule.cents), assignment: rule.assignment)
                             }
                         }
                     }
@@ -750,7 +751,8 @@ struct CategorizationRulesView: View {
                     Section("Händler-Regeln") {
                         ForEach(sortedMerchantKeys, id: \.self) { key in
                             if let assignment = profile.merchantRules[key] {
-                                ruleRow(.merchant(key),
+                                ruleRow(
+                                    .merchant(key),
                                     title: profile.merchantLabels[key] ?? key,
                                     assignment: assignment
                                 )
@@ -763,7 +765,8 @@ struct CategorizationRulesView: View {
                     Section("Branchen-Regeln") {
                         ForEach(sortedTypeKeys, id: \.self) { key in
                             if let assignment = profile.businessTypeRules[key] {
-                                ruleRow(.business(key),
+                                ruleRow(
+                                    .business(key),
                                     title: profile.businessTypeLabels[key] ?? key,
                                     assignment: assignment
                                 )
@@ -775,10 +778,13 @@ struct CategorizationRulesView: View {
         }
         .navigationTitle("Regeln")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Regel löschen?", isPresented: Binding(
-            get: { swipeDeletion != nil },
-            set: { if !$0 { swipeDeletion = nil } }
-        ), presenting: swipeDeletion) { rule in
+        .alert(
+            "Regel löschen?",
+            isPresented: Binding(
+                get: { swipeDeletion != nil },
+                set: { if !$0 { swipeDeletion = nil } }
+            ), presenting: swipeDeletion
+        ) { rule in
             Button("Regel löschen", role: .destructive) { update(rule, nil) }
             Button("Abbrechen", role: .cancel) {}
         } message: { rule in
@@ -791,7 +797,9 @@ struct CategorizationRulesView: View {
                         Text(rule.title)
                         Text(rule.target.displayName(using: categories, budgetItems: budgetItems))
                             .foregroundStyle(.secondary)
-                    } header: { Text("Aktuelle Zuordnung") }
+                    } header: {
+                        Text("Aktuelle Zuordnung")
+                    }
                     ForEach(choices(for: rule), id: \.self) { target in
                         Button {
                             update(rule, target)
@@ -818,7 +826,9 @@ struct CategorizationRulesView: View {
                 .alert("Regel löschen?", isPresented: $confirming) {
                     Button("Regel löschen", role: .destructive) { update(rule, nil) }
                     Button("Abbrechen", role: .cancel) {}
-                } message: { Text("Die Umsätze bleiben erhalten. Andere Regeln können danach greifen.") }
+                } message: {
+                    Text("Die Umsätze bleiben erhalten. Andere Regeln können danach greifen.")
+                }
             }
         }
     }
