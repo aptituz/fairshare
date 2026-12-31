@@ -5,7 +5,51 @@ import SwiftUI
 
 struct OverviewView: View {
     @Bindable var store: BudgetStore
-    let username: String?
+    let auth: AuthStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var comparison: OverviewComparison?
+    @State private var comparisonFailed = false
+    @State private var refreshID = UUID()
+
+    private var scope: String? {
+        auth.currentUser.map { StatementInbox.scope(server: auth.serverConfig.baseURLString, username: $0.username) }
+    }
+
+    private struct Request: Equatable {
+        let scope: String?
+        let month: YearMonth
+        let ready: Bool
+        let refresh: UUID
+    }
+
+    private var request: Request {
+        Request(
+            scope: scope, month: store.selectedMonth,
+            ready: scenePhase == .active && !store.isLoading && store.summary != nil, refresh: refreshID)
+    }
+
+    private func loadComparison(_ request: Request) async {
+        comparison = nil
+        comparisonFailed = false
+        guard request.ready, let scope = request.scope, let summary = store.summary else { return }
+        do {
+            let library = StatementLibrary(root: URL.applicationSupportDirectory.appending(path: "DKB"), scope: scope)
+            let ledgers = try await library.ledgers(months: [request.month.apiString])
+            try Task.checkCancellation()
+            guard !ledgers.isEmpty else { return }
+            let budgets = try await store.overviewBudgetItems(for: request.month)
+            let result = try await OverviewComparison.evaluate(
+                ledgers, summary: summary,
+                catalog: .init(
+                    budgets: budgets, categories: store.categories,
+                    persons: store.persons, accounts: store.bankAccounts))
+            guard !Task.isCancelled, self.request == request else { return }
+            comparison = result
+        } catch {
+            if !Task.isCancelled && self.request == request { comparisonFailed = true }
+        }
+    }
+
     let onOpenAccount: () -> Void
 
     @State private var filter: SectionFilter = .all
@@ -37,6 +81,7 @@ struct OverviewView: View {
                 .accessibilityLabel("Konto")
             }
         }
+        .task(id: request) { await loadComparison(request) }
         .task(id: store.selectedMonth) {
             if store.summary == nil {
                 await store.loadSummary()
@@ -96,7 +141,15 @@ struct OverviewView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                     .listRowBackground(Color.clear)
             } footer: {
-                Text("Monatliche Auswertung der wiederkehrenden Posten. * markiert Einmalposten in diesem Monat.")
+                if comparisonFailed {
+                    Text("Buchungen konnten nicht verglichen werden.")
+                } else if comparison?.hasUnresolvedBookings == true {
+                    Text("Offene Buchungen: Haushaltssummen zeigen den Plan. Farbige Beträge basieren auf zugeordneten Buchungen.")
+                } else if comparison?.hasBookings == true {
+                    Text("Grün und Rot zeigen Ist-Beträge bei Abweichungen. Sonst gilt der Plan. * Einmalposten.")
+                } else {
+                    Text("Monatliche Auswertung der wiederkehrenden Posten. * markiert Einmalposten in diesem Monat.")
+                }
             }
 
             if let errorMessage = store.errorMessage {
@@ -133,6 +186,7 @@ struct OverviewView: View {
         .listStyle(.insetGrouped)
         .refreshable {
             await store.loadSummary()
+            refreshID = UUID()
         }
         .overlay(alignment: .top) {
             if store.isLoading && store.summary != nil {
@@ -145,20 +199,23 @@ struct OverviewView: View {
     }
 
     private func totalsSection(summary: MonthlySummaryResponse) -> some View {
-        let balanceColor: Color = summary.householdBudgetBalance < .zero ? .red : .accentColor
+        let balance = comparison?.result(.balance, plan: summary.householdBudgetBalance)
+        let negative =
+            (balance?.provisional == false ? balance?.actual ?? summary.householdBudgetBalance : summary.householdBudgetBalance) < 0
+        let balanceColor: Color = negative ? .red : .accentColor
         return Section("Monatsübersicht") {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Haushaltssaldo")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Text(FairshareCurrencyFormatter.format(summary.householdBudgetBalance))
+                    ComparedAmount(plan: summary.householdBudgetBalance, result: balance)
                         .font(.title2.bold())
                         .monospacedDigit()
                         .foregroundStyle(balanceColor)
                 }
                 Spacer()
-                Image(systemName: summary.householdBudgetBalance < .zero ? "arrow.down.right.circle.fill" : "checkmark.circle.fill")
+                Image(systemName: negative ? "arrow.down.right.circle.fill" : "checkmark.circle.fill")
                     .font(.title2)
                     .foregroundStyle(balanceColor)
                     .accessibilityHidden(true)
@@ -169,7 +226,8 @@ struct OverviewView: View {
             HStack(spacing: 12) {
                 MetricTile(
                     title: "Haushaltseinkommen",
-                    value: FairshareCurrencyFormatter.format(summary.totalHouseholdIncome),
+                    value: summary.totalHouseholdIncome,
+                    result: comparison?.result(.income, plan: summary.totalHouseholdIncome),
                     systemImage: "arrow.down.left",
                     tint: .accentColor
                 )
@@ -178,7 +236,8 @@ struct OverviewView: View {
 
                 MetricTile(
                     title: "Haushaltsausgaben",
-                    value: FairshareCurrencyFormatter.format(summary.totalHouseholdExpenditure),
+                    value: summary.totalHouseholdExpenditure,
+                    result: comparison?.result(.expenses, plan: summary.totalHouseholdExpenditure, expense: true),
                     systemImage: "arrow.up.right",
                     tint: Color("BrandOrange")
                 )
@@ -188,7 +247,7 @@ struct OverviewView: View {
     }
 
     private func dueExpensesSection(summary: MonthlySummaryResponse) -> some View {
-        let personId = store.persons.first { $0.username == username }?.id
+        let personId = store.persons.first { $0.username == auth.currentUser?.username }?.id
         let dueExpenses = OverviewGrouping.dueExpenses(from: summary, personId: personId)
 
         return Section {
@@ -204,14 +263,14 @@ struct OverviewView: View {
                             title: item.name,
                             subtitle: item.subtitle.isEmpty ? nil : item.subtitle,
                             amount: item.amount,
-                            amountColor: overviewHighlightColor(item.highlight)
+                            deviation: item.budgetItemId.flatMap { comparison?.result(.item($0), plan: item.amount, expense: true) }
                         )
                     }
                     AmountRow(
                         title: "\(group.name) Gesamt",
                         amount: group.total,
                         isEmphasized: true,
-                        amountColor: overviewHighlightColor(OverviewAmountHighlight.forAmount(group.total))
+                        deviation: comparison?.dueResult(for: .init(groups: [group]))
                     )
                 }
 
@@ -220,7 +279,7 @@ struct OverviewView: View {
                         title: "Gesamt fällig",
                         amount: dueExpenses.total,
                         isEmphasized: true,
-                        amountColor: overviewHighlightColor(OverviewAmountHighlight.forAmount(dueExpenses.total))
+                        deviation: comparison?.dueResult(for: dueExpenses)
                     )
                 }
             }
@@ -257,14 +316,15 @@ struct OverviewView: View {
                             isEmphasized: item.isOneTime,
                             titleColor: item.isOneTime ? .blue : nil,
                             amountColor: item.isOneTime ? .blue : nil,
-                            badgeText: item.isOneTime ? "*" : nil
+                            badgeText: item.isOneTime ? "*" : nil,
+                            deviation: item.budgetItemId.flatMap { comparison?.result(.item($0), plan: item.amount) }
                         )
                     }
 
                     AmountRow(
                         title: "\(group.name) Gesamt",
                         amount: group.total,
-                        isEmphasized: true
+                        isEmphasized: true, deviation: group.total.flatMap { comparison?.result(.incomeGroup(group.personId), plan: $0) }
                     )
                 }
             }
@@ -274,7 +334,7 @@ struct OverviewView: View {
                     title: "Gesamthaushaltseinkommen",
                     amount: summary.totalHouseholdIncome,
                     isEmphasized: true,
-                    useTintForAmount: true
+                    useTintForAmount: true, deviation: comparison?.result(.income, plan: summary.totalHouseholdIncome)
                 )
             }
         }
@@ -293,13 +353,14 @@ struct OverviewView: View {
             ForEach(groups) { group in
                 Section("Ausgaben · \(group.name)") {
                     ForEach(group.categories) { category in
-                        ExpenseCategoryDisclosureRow(category: category)
+                        ExpenseCategoryDisclosureRow(
+                            category: category, owner: group.personId, month: store.selectedMonth, comparison: comparison)
                     }
 
                     AmountRow(
                         title: "\(group.name) Gesamt",
                         amount: group.total,
-                        isEmphasized: true
+                        isEmphasized: true, deviation: comparison?.result(.expenseGroup(group.personId), plan: group.total, expense: true)
                     )
                 }
             }
@@ -308,7 +369,7 @@ struct OverviewView: View {
                 AmountRow(
                     title: "Gesamthaushaltsausgaben",
                     amount: summary.totalHouseholdExpenditure,
-                    isEmphasized: true
+                    isEmphasized: true, deviation: comparison?.result(.expenses, plan: summary.totalHouseholdExpenditure, expense: true)
                 )
             }
         }
@@ -317,7 +378,8 @@ struct OverviewView: View {
 
 private struct MetricTile: View {
     let title: String
-    let value: String
+    let value: Decimal
+    let result: OverviewComparison.Result?
     let systemImage: String
     let tint: Color
 
@@ -332,7 +394,7 @@ private struct MetricTile: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Text(value)
+            ComparedAmount(plan: value, result: result)
                 .font(.headline)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -345,38 +407,76 @@ private struct MetricTile: View {
 
 private struct ExpenseCategoryDisclosureRow: View {
     let category: OverviewExpenseCategoryGroup
+    let owner: Int64?
+    let month: YearMonth
+    let comparison: OverviewComparison?
 
     var body: some View {
         DisclosureGroup {
             ForEach(category.items) { item in
-                AmountRow(
+                let row = AmountRow(
                     title: item.name,
                     amount: item.amount,
                     isEmphasized: item.highlight != .none,
-                    titleColor: overviewHighlightColor(item.highlight),
-                    amountColor: overviewHighlightColor(item.highlight),
-                    badgeText: item.isOneTime ? "*" : nil
+                    badgeText: item.isOneTime ? "*" : nil,
+                    deviation: item.isDue || item.isOneTime || item.frequency == .monthly
+                        ? item.budgetItemId.flatMap { comparison?.result(.item($0), plan: item.amount, expense: true) } : nil
                 )
+                if let id = item.budgetItemId,
+                    item.isDue || !category.items.contains(where: { $0.isDue && $0.budgetItemId == id }),
+                    let activity = comparison?.transactions(owner: owner, category: category.categoryId, itemID: id)
+                {
+                    NavigationLink {
+                        CategoryTransactionsView(name: item.name, month: month, activity: activity)
+                    } label: {
+                        row
+                    }
+                } else {
+                    row
+                }
+            }
+            if let activity = comparison?.transactions(owner: owner, category: category.categoryId, itemID: nil) {
+                NavigationLink {
+                    CategoryTransactionsView(name: category.name, month: month, activity: activity)
+                } label: {
+                    AmountRow(title: "Ohne Unterkategorie", amount: activity.netExpense)
+                }
             }
         } label: {
             AmountRow(
                 title: category.name,
                 amount: category.total,
                 isEmphasized: category.highlight != .none,
-                titleColor: overviewHighlightColor(category.highlight),
-                amountColor: overviewHighlightColor(category.highlight)
+                deviation: comparison?.result(.category(owner, category.categoryId), plan: category.total, expense: true)
             )
         }
     }
 }
 
-private func overviewHighlightColor(_ highlight: OverviewAmountHighlight) -> Color? {
-    switch highlight {
-    case .none:
-        return nil
-    case .positive:
-        return .green
-    case .negative:
-        return .red
+private struct CategoryTransactionsView: View {
+    let name: String
+    let month: YearMonth
+    let activity: OverviewComparison.CategoryActivity
+
+    var body: some View {
+        List {
+            Section {
+                AmountRow(title: "Belastungen", amount: activity.debits)
+                AmountRow(title: "Gutschriften", amount: activity.credits)
+                AmountRow(title: "Nettoausgaben", amount: activity.netExpense, isEmphasized: true)
+            } header: {
+                Text(verbatim: month.displayTitle)
+            } footer: {
+                Text("Belastungen abzüglich Gutschriften. Geplante Rücklagen und Korrekturen sind keine Buchungen.")
+            }
+            Section("Buchungen") {
+                let rows = activity.bookings.sorted { $0.booking.date > $1.booking.date }
+                ForEach(rows.indices, id: \.self) { index in
+                    BookingDisclosureRow(item: rows[index])
+                }
+            }
+        }
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

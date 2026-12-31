@@ -41,7 +41,7 @@ struct MainNavigationView: View {
     private var tabNavigation: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                OverviewView(store: budgetStore, username: authStore.currentUser?.username, onOpenAccount: openAccount)
+                OverviewView(store: budgetStore, auth: authStore, onOpenAccount: openAccount)
             }
             .tabItem {
                 Label(CompactTab.overview.tabTitle, systemImage: CompactTab.overview.systemImage)
@@ -57,7 +57,7 @@ struct MainNavigationView: View {
             .tag(CompactTab.costSharing)
 
             NavigationStack {
-                DataEntryView(store: budgetStore, onOpenAccount: openAccount)
+                DataEntryView(store: budgetStore, auth: authStore, onOpenAccount: openAccount)
             }
             .tabItem {
                 Label(CompactTab.dataEntry.tabTitle, systemImage: CompactTab.dataEntry.systemImage)
@@ -138,7 +138,7 @@ struct MainNavigationView: View {
     private func sidebarDestinationView(for destination: SidebarDestination) -> some View {
         switch destination {
         case .overview:
-            OverviewView(store: budgetStore, username: authStore.currentUser?.username, onOpenAccount: openAccount)
+            OverviewView(store: budgetStore, auth: authStore, onOpenAccount: openAccount)
         case .yearlyOverview:
             YearlyOverviewView(store: budgetStore, onOpenAccount: openAccount)
         case .wealth:
@@ -146,7 +146,7 @@ struct MainNavigationView: View {
         case .costSharing:
             CostSharingView(store: budgetStore, onOpenAccount: openAccount)
         case .dataEntry:
-            DataEntryView(store: budgetStore, onOpenAccount: openAccount)
+            DataEntryView(store: budgetStore, auth: authStore, onOpenAccount: openAccount)
         case .categories:
             CategoriesView(store: budgetStore)
         case .persons:

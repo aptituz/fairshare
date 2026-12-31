@@ -25,7 +25,19 @@ enum DataEntryScope: Hashable, Identifiable {
 
 struct DataEntryView: View {
     @Bindable var store: BudgetStore
+    let auth: AuthStore
     let onOpenAccount: () -> Void
+    @State private var history = BudgetHistory()
+    @State private var historyError = false
+    @State private var refreshID = UUID()
+
+    private var historyRequest: BudgetHistory.Request {
+        BudgetHistory.Request(
+            scope: auth.currentUser.map { StatementInbox.scope(server: auth.serverConfig.baseURLString, username: $0.username) },
+            month: store.selectedMonth, owner: selectedScope.personId, type: selectedType,
+            budgets: store.isBudgetItemsLoading ? [] : store.budgetItems, categories: store.categories,
+            persons: store.persons, accounts: store.bankAccounts, refresh: refreshID)
+    }
 
     @State private var selectedType: BudgetItemType = .expense
     @State private var selectedScope: DataEntryScope = .shared
@@ -41,6 +53,7 @@ struct DataEntryView: View {
         case oneTimeChange(BudgetItemResponse)
         case suspend(BudgetItemResponse)
         case resume(BudgetItemResponse)
+        case transactions(BudgetItemResponse)
         case history(BudgetItemResponse)
         case dueDates(BudgetItemResponse)
         case categoryCorrection
@@ -53,6 +66,7 @@ struct DataEntryView: View {
             case let .oneTimeChange(item): return "onetime-\(item.id ?? 0)"
             case let .suspend(item): return "suspend-\(item.id ?? 0)"
             case let .resume(item): return "resume-\(item.id ?? 0)"
+            case let .transactions(item): return "transactions-\(item.id ?? 0)"
             case let .history(item): return "history-\(item.id ?? 0)"
             case let .dueDates(item): return "duedates-\(item.id ?? 0)"
             case .categoryCorrection: return "correction"
@@ -183,6 +197,19 @@ struct DataEntryView: View {
         .refreshable {
             await loadItems()
             await loadExpenseYearlySummary()
+            refreshID = UUID()
+        }
+        .task(id: historyRequest) {
+            let request = historyRequest
+            history = BudgetHistory()
+            historyError = false
+            do {
+                let values = try await BudgetHistory.load(request)
+                guard !Task.isCancelled, request == historyRequest else { return }
+                history = values
+            } catch {
+                if !Task.isCancelled && request == historyRequest { historyError = true }
+            }
         }
         .task(id: budgetItemsReloadKey) {
             await loadItems()
@@ -345,11 +372,20 @@ struct DataEntryView: View {
 
             Spacer(minLength: 8)
 
-            Text(FairshareCurrencyFormatter.format(showMonthly ? item.monthlyAmount : item.amount))
-                .font(.body.weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(item.suspendedForMonth ? .secondary : .primary)
-                .layoutPriority(1)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(FairshareCurrencyFormatter.format(showMonthly ? item.monthlyAmount : item.amount))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(item.suspendedForMonth ? .secondary : .primary)
+                if let id = item.id, let average = history.averages[id] {
+                    let formatted = FairshareCurrencyFormatter.format(average)
+                    Text("Ø 6 Mon. \(formatted)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Monatsdurchschnitt der sechs Vormonate: \(formatted)")
+                }
+            }
+            .monospacedDigit()
+            .layoutPriority(1)
 
             Menu {
                 itemMenuButtons(for: item)
@@ -382,6 +418,12 @@ struct DataEntryView: View {
 
     @ViewBuilder
     private func itemMenuButtons(for item: BudgetItemResponse) -> some View {
+        Button {
+            activeSheet = .transactions(item)
+        } label: {
+            Label("Buchungen", systemImage: "list.bullet.rectangle")
+        }
+
         Button {
             activeSheet = .edit(item)
         } label: {
@@ -464,6 +506,8 @@ struct DataEntryView: View {
             BudgetItemSuspendSheet(store: store, item: item)
         case let .resume(item):
             BudgetItemResumeSheet(store: store, item: item)
+        case let .transactions(item):
+            BudgetTransactionsSheet(item: item, month: store.selectedMonth, history: history, failed: historyError)
         case let .history(item):
             BudgetItemHistorySheet(store: store, item: item)
         case let .dueDates(item):
@@ -507,6 +551,64 @@ struct DataEntryView: View {
             await loadExpenseYearlySummary()
         } catch {
             actionError = error.localizedDescription
+        }
+    }
+}
+
+private struct BudgetTransactionsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let item: BudgetItemResponse
+    let month: YearMonth
+    let history: BudgetHistory
+    let failed: Bool
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if failed {
+                    ContentUnavailableView("Buchungen konnten nicht geladen werden", systemImage: "exclamationmark.triangle")
+                } else if let id = item.id, let groups = history.transactions[id] {
+                    List {
+                        if let average = history.averages[id] {
+                            AmountRow(title: "Ø der sechs Vormonate", amount: average)
+                        }
+                        ForEach(0...6, id: \.self) { offset in
+                            let period = month.adding(months: -offset)
+                            let rows = groups[period.apiString] ?? []
+                            if offset == 0 || !rows.isEmpty {
+                                Section {
+                                    if rows.isEmpty {
+                                        Text("Keine zugeordneten Buchungen").foregroundStyle(.secondary)
+                                    }
+                                    ForEach(rows.indices, id: \.self) { index in
+                                        BookingDisclosureRow(item: rows[index])
+                                    }
+                                } header: {
+                                    HStack {
+                                        Text(verbatim: period.displayTitle)
+                                        Spacer()
+                                        if !rows.isEmpty {
+                                            Text(FairshareCurrencyFormatter.format(BudgetHistory.net(rows, type: item.type)))
+                                                .monospacedDigit()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    ContentUnavailableView(
+                        "Keine zugeordneten Buchungen", systemImage: "list.bullet.rectangle",
+                        description: Text("Für \(month.displayTitle) und die sechs Vormonate."))
+                }
+            }
+            .navigationTitle(item.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
         }
     }
 }

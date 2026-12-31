@@ -20,6 +20,7 @@ enum OverviewAmountHighlight: Equatable, Sendable {
 }
 
 struct OverviewIncomeRow: Identifiable, Equatable, Sendable {
+    let budgetItemId: Int64?
     let id: String
     let name: String
     let amount: Decimal
@@ -27,6 +28,7 @@ struct OverviewIncomeRow: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewIncomePersonGroup: Identifiable, Equatable, Sendable {
+    let personId: Int64?
     let id: String
     let name: String
     let items: [OverviewIncomeRow]
@@ -34,15 +36,18 @@ struct OverviewIncomePersonGroup: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewExpenseRow: Identifiable, Equatable, Sendable {
+    let budgetItemId: Int64?
     let id: String
     let name: String
     let amount: Decimal
     let isOneTime: Bool
+    let frequency: BudgetFrequency
     let isDue: Bool
     let highlight: OverviewAmountHighlight
 }
 
 struct OverviewExpenseCategoryGroup: Identifiable, Equatable, Sendable {
+    let categoryId: Int64?
     let id: String
     let name: String
     let rank: Int
@@ -52,6 +57,7 @@ struct OverviewExpenseCategoryGroup: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewExpensePersonGroup: Identifiable, Equatable, Sendable {
+    let personId: Int64?
     let id: String
     let name: String
     let categories: [OverviewExpenseCategoryGroup]
@@ -59,6 +65,7 @@ struct OverviewExpensePersonGroup: Identifiable, Equatable, Sendable {
 }
 
 struct OverviewDueExpenseRow: Identifiable, Equatable, Sendable {
+    let budgetItemId: Int64?
     let id: String
     let name: String
     let categoryName: String
@@ -98,6 +105,7 @@ enum OverviewGrouping {
         summary.incomeGroups.map { group in
             let rows = group.items.enumerated().map { index, item in
                 OverviewIncomeRow(
+                    budgetItemId: item.budgetItemId,
                     id: "\(item.budgetItemId.map(String.init) ?? "item")-\(index)-\(item.name)",
                     name: item.name,
                     amount: item.monthlyAmount,
@@ -105,6 +113,7 @@ enum OverviewGrouping {
                 )
             }
             return OverviewIncomePersonGroup(
+                personId: group.personId,
                 id: group.personName,
                 name: group.personName,
                 items: rows,
@@ -120,10 +129,12 @@ enum OverviewGrouping {
                 let rows = category.items.enumerated().map { index, item in
                     let isSpecial = item.frequency == .oneTime || item.isDue
                     return OverviewExpenseRow(
+                        budgetItemId: item.budgetItemId,
                         id: "\(item.budgetItemId.map(String.init) ?? "item")-\(item.isDue)-\(index)-\(item.name)",
                         name: item.name,
                         amount: item.monthlyAmount,
                         isOneTime: item.frequency == .oneTime,
+                        frequency: item.frequency,
                         isDue: item.isDue,
                         highlight: isSpecial ? OverviewAmountHighlight.forAmount(item.monthlyAmount) : .none
                     )
@@ -134,6 +145,7 @@ enum OverviewGrouping {
                     : .none
 
                 return OverviewExpenseCategoryGroup(
+                    categoryId: category.categoryId,
                     id: "\(group.personName)-\(categoryKey)",
                     name: category.categoryName,
                     rank: category.rank,
@@ -144,6 +156,7 @@ enum OverviewGrouping {
             }
 
             return OverviewExpensePersonGroup(
+                personId: group.personId,
                 id: group.personName,
                 name: group.personName,
                 categories: categories,
@@ -166,6 +179,7 @@ enum OverviewGrouping {
                         let name = normalizedDueItemName(item.name)
                         rows.append(
                             OverviewDueExpenseRow(
+                                budgetItemId: item.budgetItemId,
                                 id: "\(item.budgetItemId.map(String.init) ?? "item")-\(rows.count)-\(name)",
                                 name: name,
                                 categoryName: categoryName == "Uncategorized" ? "" : categoryName,
