@@ -964,3 +964,44 @@ extension DKBBooking {
         return "Möglicherweise " + person.name + " (Namensgleichheit)"
     }
 }
+
+enum RuleKey: Hashable {
+    case party(String)
+    case identifier(String)
+    case amount(String)
+    case merchant(String)
+    case business(String)
+}
+
+extension CategorizationProfile {
+    mutating func setTarget(_ target: CategoryAssignment?, for rule: RuleKey) {
+        switch rule {
+        case .party(let key): counterpartyRules?[key] = target
+        case .identifier(let key): identifierRules?[key] = target
+        case .amount(let key):
+            guard let old = amountRules?[key] else { return }
+            amountRules?[key] = target.map { MerchantAmountRule(merchant: old.merchant, cents: old.cents, assignment: $0) }
+        case .merchant(let key):
+            merchantRules[key] = target
+            if target == nil { merchantLabels[key] = nil }
+        case .business(let key):
+            businessTypeRules[key] = target
+            if target == nil { businessTypeLabels[key] = nil }
+        }
+    }
+
+    mutating func detachBudgetItem(_ id: Int64) -> Bool {
+        func matches(_ target: CategoryAssignment) -> Bool {
+            if case let .budgetItem(itemID, _, _, _) = target { return itemID == id }
+            return false
+        }
+        let count = bookingOverrides.count + ruleCount
+        bookingOverrides = bookingOverrides.filter { !matches($0.value) }
+        for (key, value) in counterpartyRules ?? [:] where matches(value) { setTarget(nil, for: .party(key)) }
+        for (key, value) in identifierRules ?? [:] where matches(value) { setTarget(nil, for: .identifier(key)) }
+        for (key, value) in amountRules ?? [:] where matches(value.assignment) { setTarget(nil, for: .amount(key)) }
+        for (key, value) in merchantRules where matches(value) { setTarget(nil, for: .merchant(key)) }
+        for (key, value) in businessTypeRules where matches(value) { setTarget(nil, for: .business(key)) }
+        return count != bookingOverrides.count + ruleCount
+    }
+}

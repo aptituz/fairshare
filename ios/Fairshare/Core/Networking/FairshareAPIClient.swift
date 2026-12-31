@@ -77,7 +77,7 @@ protocol FairshareAPIProviding: Sendable {
     func createBudgetItem(_ request: CreateBudgetItemRequest) async throws -> BudgetItemResponse
     func updateBudgetItem(id: Int64, _ request: UpdateBudgetItemRequest) async throws -> BudgetItemResponse
     func moveBudgetItem(id: Int64, personId: Int64?) async throws
-    func deleteBudgetItem(id: Int64) async throws
+    func deleteBudgetItem(id: Int64, unassign: Bool) async throws
     func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse
     func changeBudgetItemValue(id: Int64, _ request: BudgetItemValueChangeRequest) async throws -> BudgetItemResponse
     func suspendBudgetItem(id: Int64, _ request: SuspendBudgetItemRequest) async throws -> BudgetItemResponse
@@ -595,8 +595,11 @@ actor FairshareAPIClient: FairshareAPIProviding {
         )
     }
 
-    func deleteBudgetItem(id: Int64) async throws {
-        try await requestEmpty(path: "/api/budget-items/\(id)", method: "DELETE")
+    func deleteBudgetItem(id: Int64, unassign: Bool) async throws {
+        try await requestEmpty(
+            path: "/api/budget-items/\(id)", method: "DELETE",
+            queryItems: unassign ? [URLQueryItem(name: "unassign", value: "true")] : nil
+        )
     }
 
     func overrideBudgetItemMonth(
@@ -858,6 +861,12 @@ actor FairshareAPIClient: FairshareAPIProviding {
         }
 
         guard (200...299).contains(response.statusCode) else {
+            if response.statusCode == 409,
+                let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                body["code"] as? String == "BUDGET_ITEM_ASSIGNED"
+            {
+                throw APIError.budgetItemAssigned
+            }
             throw APIError.httpError(
                 statusCode: response.statusCode,
                 message: Self.extractErrorMessage(from: data),

@@ -861,7 +861,14 @@ export const useBudgetData = () => {
   const deleteBudgetItem = async (id) => {
     error.value = "";
     try {
-      await request(`/api/budget-items/${id}`, { method: "DELETE" });
+      const path = `/api/budget-items/${id}`;
+      try {
+        await request(path, { method: "DELETE" });
+      } catch (err) {
+        if (err?.code !== "BUDGET_ITEM_ASSIGNED") throw err;
+        if (!window.confirm("Diesem Budgetposten sind Umsätze oder Regeln zugeordnet. Zuordnungen aufheben und die Regeln und den Posten löschen? Die Umsätze bleiben erhalten.")) return;
+        await request(`${path}?unassign=true`, { method: "DELETE" });
+      }
       await refreshAfterBudgetItemChange();
     } catch (err) {
       error.value = err?.message || "Transaktion konnte nicht geloescht werden.";

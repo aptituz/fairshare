@@ -6,6 +6,7 @@ package com.fairshare.controller
 
 import com.fairshare.repo.PersonRepository
 import com.fairshare.service.JwtService
+import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional
 @AutoConfigureMockMvc
 @Transactional
 class BankAccountIntegrationTest(
+    @Autowired private val entityManager: EntityManager,
     @Autowired private val mvc: MockMvc,
     @Autowired private val jwt: JwtService,
     @Autowired private val persons: PersonRepository,
@@ -359,5 +361,55 @@ class BankAccountIntegrationTest(
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"name":"Test","ownerId":$personId,"startDate":"2025-01-01"}"""
             }.andExpect { status { isConflict() } }
+    }
+
+    @Test
+    fun `same active budget name is rejected despite different amount and casing`() {
+        fun create(
+            name: String,
+            amount: Int,
+        ) = mvc.post("/api/budget-items") {
+            header("Authorization", auth)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"$name","type":"EXPENSE","amount":$amount,"startDate":"2026-01-01","categoryId":null}"""
+        }
+        create("Example", 10).andExpect { status { isOk() } }
+        create("  EXAMPLE  ", 20).andExpect { status { isConflict() } }
+    }
+
+    @Test
+    fun `linked budget deletion requires confirmation and retains the transaction`() {
+        db.update("INSERT INTO bank_accounts (name,start_date) VALUES ('Test',DATE '2025-01-01')")
+        val account = db.queryForObject("SELECT id FROM bank_accounts", Long::class.java)
+        db.update(
+            """INSERT INTO budget_items (name,amount,type,frequency,planned,category_correction,start_date)
+                VALUES ('Example',10,'EXPENSE','MONTHLY',true,false,DATE '2026-01-01')""",
+        )
+        val id = db.queryForObject("SELECT id FROM budget_items WHERE name='Example'", Long::class.java)
+        db.update("UPDATE budget_items SET root_budget_item_id = id WHERE id=?", id)
+        db.update(
+            """INSERT INTO bank_transactions (bank_account_id,booking_date,amount,currency,budget_item_id)
+                VALUES (?,DATE '2026-01-01',-10,'EUR',?)""",
+            account,
+            id,
+        )
+        db.update(
+            """INSERT INTO transaction_classification_rules (bank_account_id,match_type,match_value,budget_item_id)
+                VALUES (?,'MERCHANT','Example',?)""",
+            account,
+            id,
+        )
+        val path = "/api/budget-items/$id"
+        mvc.delete(path) { header("Authorization", auth) }.andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("BUDGET_ITEM_ASSIGNED") }
+        }
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM bank_transactions WHERE budget_item_id=?", Int::class.java, id))
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM transaction_classification_rules", Int::class.java))
+        mvc.delete("$path?unassign=true") { header("Authorization", auth) }.andExpect { status { isNoContent() } }
+        entityManager.flush()
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM budget_items WHERE id=?", Int::class.java, id))
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM bank_transactions WHERE budget_item_id IS NULL", Int::class.java))
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM transaction_classification_rules", Int::class.java))
     }
 }

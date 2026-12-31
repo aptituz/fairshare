@@ -133,11 +133,15 @@ class BudgetItemController(
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Delete a budget item")
+    @Operation(
+        summary = "Delete a budget item",
+        description = "Set unassign=true to detach transactions and delete rules targeting this item.",
+    )
     fun delete(
         @PathVariable id: Long,
+        @RequestParam(defaultValue = "false") unassign: Boolean,
     ) {
-        budgetItemService.delete(id)
+        budgetItemService.delete(id, unassign)
     }
 
     @PostMapping("/category-correction")

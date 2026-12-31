@@ -16,6 +16,7 @@ import com.fairshare.dto.ResumeBudgetItemRequest
 import com.fairshare.dto.SuspendBudgetItemRequest
 import com.fairshare.dto.UpdateBudgetItemRequest
 import com.fairshare.exception.BadRequestException
+import com.fairshare.exception.ConflictException
 import com.fairshare.exception.NotFoundException
 import com.fairshare.mapper.toDueDatesResponse
 import com.fairshare.mapper.toResponse
@@ -28,6 +29,7 @@ import com.fairshare.repo.BudgetItemSuspensionRepository
 import com.fairshare.repo.CategoryRepository
 import com.fairshare.repo.PersonRepository
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -172,6 +174,7 @@ class BudgetItemService(
         budgetItemSuspensionRepository.delete(suspension)
     }
 
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     fun create(request: CreateBudgetItemRequest): BudgetItemResponse {
         val category =
             request.categoryId?.let { id ->
@@ -191,6 +194,7 @@ class BudgetItemService(
         val endDate = resolveEndDate(frequency, startDate, request.endDate)
         val dueDate = resolveDueDate(frequency, request.dueDate)
         val planned = request.planned ?: true
+        checkName(request.name.trim(), request.type, request.personId, request.categoryId, null, startDate, endDate)
         val saved =
             saveWithSelfRoot(
                 BudgetItem(
@@ -211,6 +215,7 @@ class BudgetItemService(
         return saved.toResponse()
     }
 
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     fun move(
         id: Long,
         personId: Long?,
@@ -219,6 +224,7 @@ class BudgetItemService(
             budgetItemRepository.findById(id).orElseThrow {
                 NotFoundException("Budget item $id not found")
             }
+        checkName(item.name, item.type, personId, item.category?.id, item.rootBudgetItem?.id ?: id, item.startDate, item.endDate)
         item.person =
             personId?.let {
                 personRepository.findById(it).orElseThrow {
@@ -227,6 +233,7 @@ class BudgetItemService(
             }
     }
 
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     fun update(
         id: Long,
         request: UpdateBudgetItemRequest,
@@ -251,6 +258,11 @@ class BudgetItemService(
                     NotFoundException("Person $personId not found")
                 }
             }
+        val start = request.startDate ?: budgetItem.startDate
+        val end = resolveEndDate(request.frequency ?: budgetItem.frequency, start, request.endDate)
+        if (!budgetItem.categoryCorrection) {
+            checkName(name, budgetItem.type, request.personId, request.categoryId, budgetItem.rootBudgetItem?.id ?: id, start, end)
+        }
         budgetItem.name = name
         budgetItem.amount = request.amount
         budgetItem.category = category
@@ -264,9 +276,8 @@ class BudgetItemService(
         if (request.startDate != null) {
             budgetItem.startDate = request.startDate
         }
-        val resolvedStartDate = request.startDate ?: budgetItem.startDate
         val resolvedFrequency = request.frequency ?: budgetItem.frequency
-        budgetItem.endDate = resolveEndDate(resolvedFrequency, resolvedStartDate, request.endDate)
+        budgetItem.endDate = end
         budgetItem.dueDate = resolveDueDate(resolvedFrequency, request.dueDate)
         return budgetItemRepository.save(budgetItem).toResponse()
     }
@@ -602,11 +613,35 @@ class BudgetItemService(
         return budgetItem.toResponse()
     }
 
-    fun delete(id: Long) {
+    private fun checkName(
+        name: String,
+        type: BudgetItemType,
+        owner: Long?,
+        category: Long?,
+        root: Long?,
+        start: LocalDate,
+        end: LocalDate?,
+    ) {
+        if (name.isBlank()) throw BadRequestException("Bitte einen Namen eingeben.")
+        if (budgetItemRepository.countDuplicates(name, type, owner, category, root, start, end) > 0) {
+            throw ConflictException("Dieser Budgetposten existiert bereits in dieser Kategorie und diesem Zeitraum.")
+        }
+    }
+
+    fun delete(
+        id: Long,
+        unassign: Boolean = false,
+    ) {
         val budgetItem =
             budgetItemRepository.findById(id).orElseThrow {
                 NotFoundException("Budget item $id not found")
             }
+        if (unassign) {
+            budgetItemRepository.unassignTransactions(id)
+            budgetItemRepository.removeRules(id)
+        } else if (budgetItemRepository.transactionCount(id) > 0 || budgetItemRepository.ruleCount(id) > 0) {
+            throw ConflictException("Diesem Budgetposten sind Umsätze oder Regeln zugeordnet.", "BUDGET_ITEM_ASSIGNED")
+        }
         budgetItemRepository.delete(budgetItem)
     }
 

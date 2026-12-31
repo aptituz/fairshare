@@ -3,8 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("HTTP diagnostics preserve current retry behavior and redact credentials", async () => {
-  // Supply Vite's build-time environment for this dependency-free Node test.
+  // Imports in a data URL require absolute module URLs.
   const source = (await readFile(new URL("../src/composables/authHttp.js", import.meta.url), "utf8"))
+    .replace('from "vue"', `from "${import.meta.resolve("vue")}"`)
     .replace("import.meta.env.VITE_API_BASE_URL", '"https://example.test"');
   const client = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
   const originalFetch = globalThis.fetch;
@@ -46,6 +47,11 @@ test("HTTP diagnostics preserve current retry behavior and redact credentials", 
     responses = [rejected("forbidden-id", 403)];
     await assert.rejects(client.requestJson("/api/savings-accounts"), /Request failed with 403/);
     assert.equal(responses.length, 0);
+
+    responses = [new Response(JSON.stringify({ code: "BUDGET_ITEM_ASSIGNED", message: "Assigned" }), { status: 409 })];
+    await assert.rejects(client.requestJson("/api/budget-items/7", { method: "DELETE" }), {
+      code: "BUDGET_ITEM_ASSIGNED", message: "Assigned (DELETE /api/budget-items/7)"
+    });
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.window = originalWindow;

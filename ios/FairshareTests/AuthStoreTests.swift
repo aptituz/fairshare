@@ -222,7 +222,7 @@ actor StubFairshareAPI: FairshareAPIProviding {
     }
 
     func moveBudgetItem(id: Int64, personId: Int64?) async throws { fatalError("Unexpected move") }
-    func deleteBudgetItem(id: Int64) async throws {}
+    func deleteBudgetItem(id: Int64, unassign: Bool) async throws {}
 
     func overrideBudgetItemMonth(id: Int64, _ request: BudgetItemOverrideRequest) async throws -> BudgetItemResponse {
         BudgetItemResponse(
